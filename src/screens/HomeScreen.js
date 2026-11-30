@@ -1,11 +1,11 @@
-import React, { useState, useEffect } from "react";
+
+import React, { useState, useEffect, useCallback } from "react";
 import { TouchableOpacity, View, useWindowDimensions } from "react-native";
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useFocusEffect } from "@react-navigation/native";
 import { AppInput, AppText, CardStack } from "../components/ui";
 import { OrgCard, CardSkeleton } from "../components/cards";
 import { layout } from "../styles/style";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useHeaderHeight } from "@react-navigation/elements";
 import ParallaxHeaderScrollView from "../components/ParallaxHeaderScrollView";
 import theme from "../styles/theme-dark";
 import HEADER_LAYERS from "../../assets/header/HeaderLayers.js";
@@ -43,11 +43,16 @@ export default function HomeScreen() {
   const [subtitle, setSubtitle] = React.useState("");
   const [browseOrganizations, setBrowseOrganizations] = useState([]);
 
-  //para sa ai huhu
+  // para sa ai huhu
   const [loading, setLoading] = React.useState(false);
   const [recommendations, setRecommendations] = useState([]);
   const [recommendationError, setRecommendationError] = useState(null);
 
+  // track requests to prevent outdated responses from updating the screen
+  const browseRequestRef = React.useRef(0);
+  const recommendationRequestRef = React.useRef(0);
+
+  // generate random greeting and subtitle
   useEffect(() => {
     const randomGreeting =
       GREETINGS[Math.floor(Math.random() * GREETINGS.length)];
@@ -58,6 +63,7 @@ export default function HomeScreen() {
     setSubtitle(randomSubtitle);
   }, []);
 
+  // fetch logged-in user's name
   useEffect(() => {
     const fetchUser = async () => {
       try {
@@ -67,7 +73,6 @@ export default function HomeScreen() {
         } = await supabase.auth.getUser();
 
         if (userError) throw userError;
-
         if (!user) throw new Error("No user found");
 
         const { data, error } = await supabase
@@ -83,11 +88,14 @@ export default function HomeScreen() {
         console.error("Error fetching user data:", error.message);
       }
     };
+
     fetchUser();
   }, []);
 
-  //para sa recos
+  // fetch recommendations from the backend
   const fetchRecommendations = async () => {
+    const requestId = ++recommendationRequestRef.current;
+
     try {
       setRecommendationError(null);
 
@@ -97,7 +105,6 @@ export default function HomeScreen() {
       } = await supabase.auth.getSession();
 
       if (sessionError) throw sessionError;
-
       if (!session) throw new Error("No active session found");
 
       const response = await fetch(
@@ -116,93 +123,126 @@ export default function HomeScreen() {
       if (!response.ok || !result.success) {
         throw new Error(result.message || "Failed to fetch recommendations");
       }
-      // console.log("API result:", JSON.stringify(result, null, 2));
-      setRecommendations(result.data.recommendations);
-      setLoading(false); 
+
+      // update recommendations only if this is the latest request
+      if (requestId === recommendationRequestRef.current) {
+        setRecommendations(result.data.recommendations);
+      }
     } catch (error) {
-      console.error("Error fetching recommendations:", error.message);
-      setRecommendationError(error.message);
+      if (requestId === recommendationRequestRef.current) {
+        console.error("Error fetching recommendations:", error.message);
+        setRecommendationError(error.message);
+      }
+    } finally {
+      if (requestId === recommendationRequestRef.current) {
+        setLoading(false);
+      }
     }
   };
 
-  useEffect(() => {
-    setLoading(true);
-    fetchRecommendations();
-  }, []);
+  // fetch eligible organizations for the browse section
+  const fetchBrowsedOrganizations = async () => {
+    const requestId = ++browseRequestRef.current;
 
-  //fetch ng pang user for data ng organizations
+    try {
+      const {
+        data: { user },
+        error: userError,
+      } = await supabase.auth.getUser();
 
-  useEffect(() => {
-    const fetchBrowsedOrganizations = async () => {
-      try {
-        const {
-          data: { user },
-          error: userError,
-        } = await supabase.auth.getUser();
+      if (userError) throw userError;
+      if (!user) throw new Error("No user found");
 
-        if (userError) throw userError;
+      // fetch student's course
+      const { data: account, error: accountError } = await supabase
+        .from("accounts")
+        .select("course")
+        .eq("auth_user_id", user.id)
+        .single();
 
-        if (!user) throw new Error("No user found");
+      if (accountError) throw accountError;
 
-        //! pang fetch ng studnet course
-        const { data: account, error: accountError } = await supabase
-          .from("accounts")
-          .select("course")
-          .eq("auth_user_id", user.id)
-          .single();
-
-        if (accountError) throw accountError;
-        if (!account.course) {
+      if (!account.course) {
+        if (requestId === browseRequestRef.current) {
           setBrowseOrganizations([]);
-          return;
         }
+        return;
+      }
 
-        const { data: eligibleOrganizations, error: organizationsError } =
-          await supabase
-            .from("organizations")
-            .select("*")
-            .or(
-              `course_eligibility.eq.all,and(course_eligibility.eq.specific,eligible_courses.cs.{${account.course}})`,
-            );
+      // fetch organizations eligible for the student's course
+      const { data: eligibleOrganizations, error: organizationsError } =
+        await supabase
+          .from("organizations")
+          .select("*")
+          .or(
+            `course_eligibility.eq.all,and(course_eligibility.eq.specific,eligible_courses.cs.{${account.course}})`,
+          );
 
-        if (organizationsError) throw organizationsError;
+      if (organizationsError) throw organizationsError;
 
-        const { data: countData, error: countError } = await supabase.rpc(
-          "get_organization_member_counts",
+      // get current member counts
+      const { data: countData, error: countError } = await supabase.rpc(
+        "get_organization_member_counts",
+      );
+
+      if (countError) throw countError;
+
+      const organizationWithCounts = eligibleOrganizations.map((org) => {
+        const count = countData.find(
+          (item) => String(item.organization_id) === String(org.id),
         );
 
-        if (countError) throw countError;
+        return {
+          ...org,
+          memberCount: Number(count?.member_count ?? 0),
+        };
+      });
 
-        const organizationWithCounts = eligibleOrganizations.map((org) => {
-          const count = countData.find((c) => c.organization_id === org.id);
+      // shuffle organizations randomly
+      for (let i = organizationWithCounts.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
 
-          return {
-            ...org,
-            memberCount: count?.member_count ?? 0,
-          };
-        });
+        [organizationWithCounts[i], organizationWithCounts[j]] = [
+          organizationWithCounts[j],
+          organizationWithCounts[i],
+        ];
+      }
 
-        //pang shuffle ng organizations
-        for (let i = organizationWithCounts.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
+      // randomly select 4 or 5 organizations
+      const randomCount = Math.floor(Math.random() * 2) + 4;
 
-          [organizationWithCounts[i], organizationWithCounts[j]] = [
-            organizationWithCounts[j],
-            organizationWithCounts[i],
-          ];
-        }
-
-        //random select to guysm 3-4 sha
-        const randomCount = Math.floor(Math.random() * 2) + 4;
-
-        setBrowseOrganizations(organizationWithCounts.slice(0, randomCount));
-      } catch (error) {
+      // update browse organizations only if this is the latest request
+      if (requestId === browseRequestRef.current) {
+        setBrowseOrganizations(
+          organizationWithCounts.slice(0, randomCount),
+        );
+      }
+    } catch (error) {
+      if (requestId === browseRequestRef.current) {
         console.error("Error fetching browsed organizations:", error.message);
         setBrowseOrganizations([]);
       }
-    };
-    fetchBrowsedOrganizations();
-  }, []);
+    }
+  };
+
+  // silently refresh discover data whenever the screen gains focus
+  useFocusEffect(
+    useCallback(() => {
+      // show recommendation loading state only when no recommendations exist
+      if (recommendations.length === 0) {
+        setLoading(true);
+      }
+
+      fetchRecommendations();
+      fetchBrowsedOrganizations();
+
+      // invalidate pending requests when leaving the screen
+      return () => {
+        recommendationRequestRef.current += 1;
+        browseRequestRef.current += 1;
+      };
+    }, [recommendations.length]),
+  );
 
   return (
     <ParallaxHeaderScrollView
@@ -221,6 +261,7 @@ export default function HomeScreen() {
     >
       <View style={layout.content}>
         <AppText variant="heading">Recommended for you</AppText>
+
         {Array.isArray(recommendations) && recommendations.length > 0 ? (
           <CardStack
             loading={loading}
@@ -243,15 +284,18 @@ export default function HomeScreen() {
           <AppText variant="caption">No recommendation available.</AppText>
         )}
       </View>
+
       <View style={layout.content}>
         <View style={layout.row}>
           <AppText variant="heading">Browse organizations</AppText>
+
           {/* add onClick function to 'See All' and redirect to Org Lists Tabs */}
           <TouchableOpacity>
             <AppText variant="link">See All</AppText>
           </TouchableOpacity>
         </View>
-        {browseOrganizations.map((org, index) => (
+
+        {browseOrganizations.map((org) => (
           <OrgCard
             key={org.id}
             name={org.name}
@@ -265,3 +309,4 @@ export default function HomeScreen() {
     </ParallaxHeaderScrollView>
   );
 }
+  

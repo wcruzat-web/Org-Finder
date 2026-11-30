@@ -5,6 +5,7 @@ import {
   createSemester,
   updateSemester,
 } from "../services/semesterService";
+import { Plus, Calendar, Loader2, Save, X, Edit2 } from "lucide-react";
 
 const emptyForm = {
   name: "",
@@ -18,6 +19,12 @@ const getSemesterStatus = (semester) => {
   if (today < semester.starts_on) return "Upcoming";
   if (today > semester.ends_on) return "Ended";
   return "Active";
+};
+
+const statusStyles = {
+  Active: "badge-emerald",
+  Upcoming: "badge-info",
+  Ended: "badge-neutral",
 };
 
 function Semesters() {
@@ -86,6 +93,8 @@ function Semesters() {
     setForm(emptyForm);
     setEditingId(null);
     setShowForm(false);
+    setError("");
+    setSuccess("");
   };
 
   const handleEdit = (semester) => {
@@ -139,21 +148,20 @@ function Semesters() {
       day: "numeric",
     });
 
-  const statusStyles = {
-    Active: "bg-green-500/10 text-green-400 border border-green-500/30",
-    Upcoming: "bg-indigo-500/10 text-indigo-400 border border-indigo-500/30",
-    Ended: "bg-gray-800 text-gray-400 border border-gray-700",
-  };
-
-  const inputStyles =
-    "w-full rounded-lg border border-gray-700 bg-gray-950 px-4 py-2.5 text-sm text-white outline-none focus:border-indigo-500";
+  const inputStyles = "input input-lg";
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+      {/* Page Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-semibold text-white">Semesters</h2>
-          <p className="mt-1 text-sm text-gray-400">
+          <p className="text-xs font-semibold tracking-widest text-muted uppercase">
+            Data Management
+          </p>
+          <h1 className="font-display font-bold text-3xl text-primary mt-1">
+            Semesters
+          </h1>
+          <p className="mt-2 text-sm text-tertiary">
             Manage academic semester schedules.
           </p>
         </div>
@@ -166,182 +174,214 @@ function Semesters() {
             setError("");
             setSuccess("");
           }}
-          className="rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-indigo-700"
+          className="btn btn-primary flex items-center gap-2"
         >
-          + Add Semester
+          <Plus size={18} strokeWidth={2} />
+          Add Semester
         </button>
       </div>
 
       {error && (
-        <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-400">
-          {error}
+        <div className="card border-error-border bg-error-bg p-4 flex items-start gap-3 animate-slideUp">
+          <svg className="w-5 h-5 text-error flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          </svg>
+          <p className="text-error font-medium">{error}</p>
         </div>
       )}
 
       {success && (
-        <div className="rounded-lg border border-green-500/30 bg-green-500/10 p-3 text-sm text-green-400">
-          {success}
+        <div className="card border-success-border bg-success-bg p-4 flex items-start gap-3 animate-slideUp">
+          <svg className="w-5 h-5 text-success flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+          </svg>
+          <p className="text-success font-medium">{success}</p>
         </div>
       )}
 
+      {/* Add/Edit Semester Modal */}
       {showForm && (
-        <div className="rounded-xl border border-gray-800 bg-gray-900 p-6">
-          <div className="mb-6 flex items-center justify-between">
-            <h3 className="text-lg font-semibold text-white">
-              {editingId ? "Edit Semester" : "Add Semester"}
-            </h3>
-
-            <button
-              onClick={resetForm}
-              disabled={saving}
-              className="text-xl text-gray-400 hover:text-white"
-            >
-              &times;
-            </button>
-          </div>
-
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label className="mb-2 block text-sm text-gray-300">
-                Semester Name
-              </label>
-              <input
-                type="text"
-                name="name"
-                value={form.name}
-                onChange={handleChange}
-                placeholder="e.g. First Semester 2026-2027"
-                required
-                className={inputStyles}
-              />
+        <div className="modal-backdrop" onClick={resetForm}>
+          <div className="modal max-w-md w-full" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3 className="modal-title">{editingId ? "Edit Semester" : "Add Semester"}</h3>
+              <button
+                onClick={resetForm}
+                disabled={saving}
+                className="modal-close"
+                aria-label="Close modal"
+              >
+                <X size={20} strokeWidth={2} />
+              </button>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label className="mb-2 block text-sm text-gray-300">
-                  Start Date
-                </label>
+            <form onSubmit={handleSubmit} className="modal-body space-y-4" id="semester-form">
+              <div className="form-group">
+                <label htmlFor="semester-name" className="label">Semester Name</label>
                 <input
-                  type="date"
-                  name="starts_on"
-                  value={form.starts_on}
+                  id="semester-name"
+                  type="text"
+                  name="name"
+                  value={form.name}
                   onChange={handleChange}
+                  placeholder="e.g. First Semester 2026-2027"
                   required
                   className={inputStyles}
+                  autoFocus
                 />
               </div>
 
-              <div>
-                <label className="mb-2 block text-sm text-gray-300">
-                  End Date
-                </label>
-                <input
-                  type="date"
-                  name="ends_on"
-                  value={form.ends_on}
-                  onChange={handleChange}
-                  min={form.starts_on || undefined}
-                  required
-                  className={inputStyles}
-                />
-              </div>
-            </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="form-group">
+                  <label htmlFor="semester-start" className="label">Start Date</label>
+                  <div className="relative">
+                    <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted" strokeWidth={2} />
+                    <input
+                      id="semester-start"
+                      type="date"
+                      name="starts_on"
+                      value={form.starts_on}
+                      onChange={handleChange}
+                      required
+                      className="input input-lg pl-10"
+                    />
+                  </div>
+                </div>
 
-            <div className="flex justify-end gap-3 pt-3">
+                <div className="form-group">
+                  <label htmlFor="semester-end" className="label">End Date</label>
+                  <div className="relative">
+                    <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted" strokeWidth={2} />
+                    <input
+                      id="semester-end"
+                      type="date"
+                      name="ends_on"
+                      value={form.ends_on}
+                      onChange={handleChange}
+                      min={form.starts_on || undefined}
+                      required
+                      className="input input-lg pl-10"
+                    />
+                  </div>
+                </div>
+              </div>
+            </form>
+
+            <div className="modal-footer">
               <button
                 type="button"
                 onClick={resetForm}
                 disabled={saving}
-                className="rounded-lg border border-gray-700 px-4 py-2 text-sm text-gray-300 hover:bg-gray-800"
+                className="btn btn-secondary"
               >
                 Cancel
               </button>
 
               <button
                 type="submit"
+                form="semester-form"
                 disabled={saving}
-                className="rounded-lg bg-indigo-600 px-5 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+                className="btn btn-primary flex items-center gap-2"
               >
-                {saving
-                  ? "Saving..."
-                  : editingId
-                    ? "Save Changes"
-                    : "Save Semester"}
+                {saving ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" strokeWidth={2} />
+                    Saving...
+                  </>
+                ) : editingId ? (
+                  <>
+                    <Save size={16} strokeWidth={2} />
+                    Save Changes
+                  </>
+                ) : (
+                  <>
+                    <Save size={16} strokeWidth={2} />
+                    Save Semester
+                  </>
+                )}
               </button>
             </div>
-          </form>
+          </div>
         </div>
       )}
 
-      <div className="overflow-hidden rounded-xl border border-gray-800 bg-gray-900">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-gray-800 bg-gray-950 text-gray-400">
+      {/* Semesters Table */}
+      <div className="card card-elevated overflow-hidden">
+        <div className="table-container">
+          <table className="table" role="grid">
+            <thead>
               <tr>
-                <th className="px-6 py-4 font-medium">Semester</th>
-                <th className="px-6 py-4 font-medium">Start Date</th>
-                <th className="px-6 py-4 font-medium">End Date</th>
-                <th className="px-6 py-4 font-medium">Status</th>
-                <th className="px-6 py-4 text-right font-medium">Actions</th>
+                <th scope="col" className="w-[56px] text-center"></th>
+                <th scope="col">Semester</th>
+                <th scope="col">Start Date</th>
+                <th scope="col">End Date</th>
+                <th scope="col">Status</th>
+                <th scope="col" className="w-[100px] text-center">Actions</th>
               </tr>
             </thead>
 
-            <tbody className="divide-y divide-gray-800">
+            <tbody>
               {loading ? (
                 <tr>
-                  <td
-                    colSpan="5"
-                    className="px-6 py-8 text-center text-gray-400"
-                  >
-                    Loading semesters...
+                  <td colSpan="6" className="py-12 text-center">
+                    <div className="flex flex-col items-center gap-3 text-muted">
+                      <Loader2 className="w-8 h-8 animate-spin text-accent" strokeWidth={2} />
+                      <p>Loading semesters...</p>
+                    </div>
                   </td>
                 </tr>
               ) : semesters.length === 0 ? (
                 <tr>
-                  <td
-                    colSpan="5"
-                    className="px-6 py-8 text-center text-gray-400"
-                  >
-                    No semesters found.
+                  <td colSpan="6" className="py-12 text-center">
+                    <div className="flex flex-col items-center gap-3 text-muted">
+                      <Calendar className="w-12 h-12 opacity-30" strokeWidth={1} />
+                      <p className="font-medium text-secondary">No semesters found</p>
+                      <p className="text-sm">Create your first semester to get started</p>
+                    </div>
                   </td>
                 </tr>
               ) : (
-                semesters.map((semester) => {
+                semesters.map((semester, index) => {
                   const status = getSemesterStatus(semester);
 
                   return (
                     <tr
                       key={semester.id}
-                      className="text-gray-300 hover:bg-gray-800/50"
+                      className="animate-slideUp"
+                      style={{ animationDelay: `${Math.min(index * 30, 300)}ms` }}
                     >
-                      <td className="px-6 py-4">
-                        <p className="font-medium text-white">
-                          {semester.name}
-                        </p>
+                      <td className="w-[56px] text-center">
+                        <div className="w-10 h-10 rounded-xl bg-accent-bg flex items-center justify-center mx-auto">
+                          <Calendar size={18} className="text-accent" strokeWidth={2} />
+                        </div>
                       </td>
 
-                      <td className="whitespace-nowrap px-6 py-4 text-gray-400">
+                      <td>
+                        <p className="font-medium text-primary">{semester.name}</p>
+                      </td>
+
+                      <td className="whitespace-nowrap text-tertiary">
                         {formatDate(semester.starts_on)}
                       </td>
 
-                      <td className="whitespace-nowrap px-6 py-4 text-gray-400">
+                      <td className="whitespace-nowrap text-tertiary">
                         {formatDate(semester.ends_on)}
                       </td>
 
-                      <td className="px-6 py-4">
-                        <span
-                          className={`rounded-full px-2.5 py-1 text-xs font-medium ${statusStyles[status]}`}
-                        >
+                      <td className="text-center">
+                        <span className={statusStyles[status]}>
                           {status}
                         </span>
                       </td>
 
-                      <td className="px-6 py-4 text-right">
+                      <td className="w-[100px] text-center">
                         <button
                           onClick={() => handleEdit(semester)}
-                          className="rounded-lg bg-indigo-600 px-3 py-2 text-xs font-medium text-white hover:bg-indigo-700"
+                          className="btn btn-secondary btn-sm mx-auto"
+                          aria-label={`Edit ${semester.name}`}
                         >
-                          Edit
+                          <Edit2 size={14} strokeWidth={2} />
+                          <span className="hidden sm:inline">Edit</span>
                         </button>
                       </td>
                     </tr>

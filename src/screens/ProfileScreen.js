@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef } from "react";
-import { View, Image, ActivityIndicator } from "react-native";
+import { View, Image, ActivityIndicator, Alert } from "react-native";
+import * as ImagePicker from "expo-image-picker";
+import * as FileSystem from "expo-file-system/legacy";
 import { useNavigation } from "@react-navigation/native";
 import supabase from "../../library/supabase";
 import {
@@ -17,10 +19,16 @@ import { SwitchCard, ActionCard } from "../components/cards";
 import { ImageIcon } from "lucide-react-native";
 import PlusIcon from "../../assets/icons/PlusIcon";
 
+const BACKEND_URL = "https://org-finder-backend.onrender.com";
+
+// polling interval: one second
+const POLLING_INTERVAL = 1000;
+
 export default function ProfileScreen() {
   const [profile, setProfile] = useState({
     full_name: "",
     course: "",
+    profile_image_url: null,
   });
 
   const [officerOrganizations, setOfficerOrganizations] = useState([]);
@@ -29,6 +37,9 @@ export default function ProfileScreen() {
 
   const previewImageRef = useRef(null);
   const previewBannerRef = useRef(null);
+
+  // prevents multiple polling requests from running simultaneously
+  const pollingRef = useRef(false);
 
   const [selectedImage, setSelectedImage] = useState(null);
   const [previewImage, setPreviewImage] = useState(null);
@@ -64,7 +75,142 @@ export default function ProfileScreen() {
     setModal((prev) => ({ ...prev, visible: false }));
   };
 
-  // Profile picture picker
+  // upload profile picture to imagekit and save its url in supabase
+  const uploadProfileImage = async (image) => {
+    if (!image?.uri) {
+      throw new Error("Please select an image first.");
+    }
+
+    if (!BACKEND_URL) {
+      throw new Error(
+        "The backend URL is missing. Set EXPO_PUBLIC_BACKEND_URL in your Expo environment.",
+      );
+    }
+
+    const {
+      data: { session },
+      error: sessionError,
+    } = await supabase.auth.getSession();
+
+    if (sessionError) throw sessionError;
+
+    if (!session?.access_token || !session.user) {
+      throw new Error("Your session has expired. Please log in again.");
+    }
+
+    const authResponse = await fetch(
+      `${BACKEND_URL.replace(/\/$/, "")}/api/imagekit/auth`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${session.access_token}`,
+          "Content-Type": "application/json",
+        },
+      },
+    );
+
+    const authText = await authResponse.text();
+
+
+    let authResult;
+
+    try {
+      authResult = JSON.parse(authText);
+    } catch {
+      throw new Error(
+        `Render returned an invalid response (${authResponse.status}): ${authText.slice(0, 300)}`,
+      );
+    }
+
+    if (!authResponse.ok || !authResult.success) {
+      throw new Error(
+        authResult.message || "Unable to authenticate the image upload.",
+      );
+    }
+
+    const { token, expire, signature, publicKey } = authResult.data || {};
+
+    if (!token || !expire || !signature || !publicKey) {
+      throw new Error("The backend returned incomplete ImageKit credentials.");
+    }
+
+    const fileName =
+      image.fileName ||
+      `profile-${Date.now()}.${image.mimeType?.split("/")[1] || "jpg"}`;
+
+    const mimeType = image.mimeType || "image/jpeg";
+
+    // read the selected image as base64
+    const base64Image = await FileSystem.readAsStringAsync(image.uri, {
+      encoding: FileSystem.EncodingType.Base64,
+    });
+
+    if (!base64Image) {
+      throw new Error("Unable to read the selected image.");
+    }
+
+    // prepare imagekit upload form data
+    const formData = new FormData();
+
+    formData.append("file", `data:${mimeType};base64,${base64Image}`);
+    formData.append("fileName", fileName);
+    formData.append("publicKey", publicKey);
+    formData.append("token", token);
+    formData.append("expire", String(expire));
+    formData.append("signature", signature);
+    formData.append("folder", "/orgfinder/profiles");
+
+    const uploadResponse = await fetch(
+      "https://upload.imagekit.io/api/v1/files/upload",
+      {
+        method: "POST",
+        body: formData,
+      },
+    );
+
+    const uploadText = await uploadResponse.text();
+
+
+
+    let uploadResult;
+
+    try {
+      uploadResult = JSON.parse(uploadText);
+    } catch {
+      throw new Error(
+        `ImageKit returned an invalid response (${uploadResponse.status}): ${uploadText.slice(0, 300)}`,
+      );
+    }
+
+    if (!uploadResponse.ok || !uploadResult.url) {
+      throw new Error(
+        uploadResult.message || "ImageKit was unable to upload the image.",
+      );
+    }
+
+    // save the uploaded image url to the authenticated user's account
+    const { error: updateError } = await supabase
+      .from("accounts")
+      .update({
+        profile_image_url: uploadResult.url,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("auth_user_id", session.user.id);
+
+    if (updateError) throw updateError;
+
+    // immediately update the local profile after a successful upload
+    setProfile((currentProfile) => ({
+      ...currentProfile,
+      profile_image_url: uploadResult.url,
+    }));
+
+    setSelectedImage({ uri: uploadResult.url });
+
+    return uploadResult.url;
+  };
+
+  // profile picture picker
   const pickImage = async () => {
     try {
       const permission =
@@ -90,12 +236,12 @@ export default function ProfileScreen() {
         setPreviewImage(result.assets[0]);
       }
     } catch (error) {
-      console.error("Image picker error:", error);
+
       Alert.alert("Error", "Unable to select image.");
     }
   };
 
-  // Background image picker
+  // background image picker
   const pickBanner = async () => {
     try {
       const permission =
@@ -121,11 +267,12 @@ export default function ProfileScreen() {
         setPreviewBanner(result.assets[0]);
       }
     } catch (error) {
-      console.error("Banner picker error:", error);
+
       Alert.alert("Error", "Unable to select background image.");
     }
   };
 
+  // open the profile picture editor
   const editProfile = () => {
     previewImageRef.current = selectedImage;
     setPreviewImage(selectedImage);
@@ -138,12 +285,35 @@ export default function ProfileScreen() {
       type: "confirmCancel",
       confirmText: "Confirm",
       cancelText: "Cancel",
-      onConfirm: () => {
-        setSelectedImage(previewImageRef.current);
+      onConfirm: async () => {
+        const imageToUpload = previewImageRef.current;
+
+        if (
+          !imageToUpload?.uri ||
+          imageToUpload.uri === profile.profile_image_url
+        ) {
+          showModal(
+            "No New Image",
+            "Please select a new profile picture first.",
+          );
+          return;
+        }
+
+        try {
+          await uploadProfileImage(imageToUpload);
+          showModal("Success", "Your profile picture has been updated.");
+        } catch (error) {
+
+          showModal(
+            "Upload Failed",
+            error.message || "Unable to update your profile picture.",
+          );
+        }
       },
     });
   };
 
+  // open the background editor
   const editBackground = () => {
     previewBannerRef.current = selectedBanner;
     setPreviewBanner(selectedBanner);
@@ -162,11 +332,20 @@ export default function ProfileScreen() {
     });
   };
 
-  const fetchOfficerOrganizations = async () => {
-    try {
+  // fetch profile information and officer organizations
+  const fetchOfficerOrganizations = async ({ silent = false } = {}) => {
+    // skip this request if another fetch is still running
+    if (pollingRef.current) return;
+
+    pollingRef.current = true;
+
+    // only show the loading indicator during the initial fetch
+    if (!silent) {
       setLoadingOrganizations(true);
       setOrganizationError(null);
+    }
 
+    try {
       const {
         data: { user },
         error: userError,
@@ -175,24 +354,27 @@ export default function ProfileScreen() {
       if (userError) throw userError;
       if (!user) throw new Error("No authenticated user found.");
 
+      // fetch the latest account information
       const { data: account, error: accountError } = await supabase
         .from("accounts")
-        .select("id, auth_user_id, full_name, course")
+        .select("id, auth_user_id, full_name, course, profile_image_url")
         .eq("auth_user_id", user.id)
         .single();
 
       if (accountError) throw accountError;
 
+      // update profile information silently
       setProfile({
         full_name: account.full_name || "",
         course: account.course || "",
+        profile_image_url: account.profile_image_url || null,
       });
 
-      console.log("[PROFILE] PROFILE:", {
-        full_name: account.full_name,
-        course: account.course,
-      });
+      setSelectedImage(
+        account.profile_image_url ? { uri: account.profile_image_url } : null,
+      );
 
+      // retrieve the active semester
       const { data: semesterId, error: semesterError } = await supabase.rpc(
         "get_active_semester_id",
       );
@@ -204,6 +386,7 @@ export default function ProfileScreen() {
         return;
       }
 
+      // fetch the latest officer memberships
       const { data: memberships, error: membershipError } = await supabase
         .from("organization_members")
         .select(
@@ -227,38 +410,57 @@ export default function ProfileScreen() {
         .eq("role", "officer")
         .is("left_at", null);
 
-      console.log("[PROFILE] MEMBERSHIPS:", memberships);
-      console.log("[PROFILE] MEMBERSHIP ERROR:", membershipError);
-
       if (membershipError) throw membershipError;
 
+      // update the organization list without interrupting the user
       setOfficerOrganizations(
         (memberships || [])
           .map((membership) => membership.organizations)
           .filter(Boolean),
       );
-
-      console.log("[PROFILE] FETCH COMPLETED");
     } catch (error) {
-      console.error("[PROFILE] FETCH ERROR:", error);
 
-      setOrganizationError(
-        error.message ||
-          "An error occurred while fetching profile information.",
-      );
+
+      // only display an error during the initial fetch
+      if (!silent) {
+        setOrganizationError(
+          error.message ||
+            "An error occurred while fetching profile information.",
+        );
+      }
     } finally {
-      setLoadingOrganizations(false);
-      console.log("[PROFILE] LOADING FINISHED");
+      // stop the loading indicator after the initial fetch
+      if (!silent) {
+        setLoadingOrganizations(false);
+      }
+
+      // allow the next polling request
+      pollingRef.current = false;
     }
   };
 
+  // start initial fetch and continuous silent polling
   useEffect(() => {
     console.log("PROFILE SCREEN MOUNTED");
+
+    // fetch the latest data when the screen first opens
     fetchOfficerOrganizations();
+
+    // refresh profile and organization data every second
+    const pollingInterval = setInterval(() => {
+      fetchOfficerOrganizations({ silent: true });
+    }, POLLING_INTERVAL);
+
+    // stop polling when the screen unmounts
+    return () => {
+      clearInterval(pollingInterval);
+      console.log("PROFILE SCREEN UNMOUNTED");
+    };
   }, []);
 
   const navigation = useNavigation();
 
+  // log out the authenticated user
   const handleLogout = async () => {
     try {
       await logoutUser();
@@ -270,6 +472,7 @@ export default function ProfileScreen() {
     }
   };
 
+  // show the logout confirmation modal
   const confirmLogout = () => {
     showModal("Menu", "Log out of OrgFinder?", {
       type: "confirmCancel",
@@ -282,7 +485,7 @@ export default function ProfileScreen() {
   return (
     <>
       <TabScroll useNavPadding={false}>
-        {/* Banner */}
+        {/* banner */}
         <View style={layout.banner}>
           <Image
             source={
@@ -295,14 +498,14 @@ export default function ProfileScreen() {
           <View style={layout.profileSection}>
             <Avatar
               name={null}
-              image={selectedImage?.uri ?? null}
+              image={profile.profile_image_url}
               size="profile"
             />
           </View>
         </View>
 
         <View style={[layout.content, layout.stack]}>
-          {/* Name and course */}
+          {/* name and course */}
           <View style={layout.columnCenter}>
             <AppText variant="headline" align="center">
               {profile.full_name || "Student Name"}
@@ -315,18 +518,16 @@ export default function ProfileScreen() {
             )}
           </View>
 
-          {/* Additional information */}
+          {/* additional information */}
           <View style={layout.stack}>
             <View style={[card.base, card.default, layout.stackInside]}>
               <AppText variant="bodySmall">Edit Info</AppText>
+
               <ActionCard title="Edit Profile Picture" onPress={editProfile} />
 
               <ActionCard title="Edit Background" onPress={editBackground} />
 
-              <ActionCard
-                title="Change Password"
-                onPress={console.log("change password pressed.")}
-              />
+              <ActionCard title="Change Password" />
             </View>
 
             {loadingOrganizations ? (
@@ -337,6 +538,7 @@ export default function ProfileScreen() {
               <View style={[card.base, card.default, layout.stackInside]}>
                 <View style={layout.stackInside}>
                   <AppText variant="bodySmall">Switch Account</AppText>
+
                   {officerOrganizations.map((org) => (
                     <SwitchCard
                       key={org.id}
@@ -415,7 +617,7 @@ export default function ProfileScreen() {
             />
 
             <AppText variant="caption">
-              Image preview only. Nothing will be uploaded or saved.
+              Your profile picture will be uploaded and saved when you confirm.
             </AppText>
           </View>
         ) : modal.title === "Change Background" ? (

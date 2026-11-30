@@ -1,31 +1,38 @@
-import { useRef, useState, useEffect } from "react";
+import { useRef, useState, useCallback } from "react";
 import { View, Image, Keyboard, TouchableOpacity } from "react-native";
+import { useFocusEffect, useNavigation } from "@react-navigation/native";
+
 import { TabScroll, AppText, Avatar, AppButton, Pill } from "../components/ui";
 import { layout, card } from "../styles/style";
 
 import DefaultBanner from "../../assets/banner-placeholder.png";
 import { AnnouncementCard, ApplicationSheet } from "../components/cards";
 import supabase from "../../library/supabase.js";
-import { useNavigation } from "@react-navigation/native";
 
 export default function OrgDetails({ route }) {
   const navigation = useNavigation();
   const { org } = route.params;
 
   const sheetRef = useRef(null);
+  const requestRef = useRef(0);
 
   const [isMember, setIsMember] = useState(false);
+  const [applicationSubmitted, setApplicationSubmitted] = useState(false);
   const [membershipLoading, setMembershipLoading] = useState(true);
   const [announcements, setAnnouncements] = useState([]);
 
   const getImageSource = (image) =>
     typeof image === "string" ? { uri: image } : image;
 
-  const checkMembership = async () => {
+  // check membership, application status, and announcements
+  const checkOrganizationStatus = async (silent = false) => {
+    const requestId = ++requestRef.current;
+
     try {
-      setMembershipLoading(true);
-      setIsMember(false);
-      setAnnouncements([]);
+      // only show initial loading state
+      if (!silent) {
+        setMembershipLoading(true);
+      }
 
       const {
         data: { user },
@@ -35,6 +42,7 @@ export default function OrgDetails({ route }) {
       if (userError) throw userError;
       if (!user) throw new Error("No user found.");
 
+      // get student's account id
       const { data: account, error: accountError } = await supabase
         .from("accounts")
         .select("id")
@@ -43,6 +51,22 @@ export default function OrgDetails({ route }) {
 
       if (accountError) throw accountError;
 
+      // check whether the student already has an application
+      const { data: application, error: applicationError } = await supabase
+        .from("applications")
+        .select("id")
+        .eq("organization_id", org.id)
+        .eq("student_id", account.id)
+        .limit(1)
+        .maybeSingle();
+
+      if (applicationError) throw applicationError;
+
+      if (requestId !== requestRef.current) return;
+
+      setApplicationSubmitted(!!application);
+
+      // get current active semester
       const today = new Date().toISOString().slice(0, 10);
 
       const { data: semester, error: semesterError } = await supabase
@@ -55,8 +79,16 @@ export default function OrgDetails({ route }) {
         .maybeSingle();
 
       if (semesterError) throw semesterError;
-      if (!semester) return;
 
+      if (!semester) {
+        if (requestId === requestRef.current) {
+          setIsMember(false);
+          setAnnouncements([]);
+        }
+        return;
+      }
+
+      // check active organization membership
       const { data: membership, error: membershipError } = await supabase
         .from("organization_members")
         .select("id")
@@ -68,30 +100,41 @@ export default function OrgDetails({ route }) {
         .maybeSingle();
 
       if (membershipError) throw membershipError;
-      if (!membership) return;
 
-      setIsMember(true);
+      if (requestId !== requestRef.current) return;
 
-      const { data: announcementData, error: announcementError } =
-        await supabase
-          .from("announcements")
-          .select("id, title, body, created_at")
-          .eq("organization_id", org.id)
-          .is("removed_at", null)
-          .order("created_at", { ascending: false });
+      setIsMember(!!membership);
 
-      if (announcementError) throw announcementError;
+      // fetch announcements only for active members
+      if (membership) {
+        const { data: announcementData, error: announcementError } =
+          await supabase
+            .from("announcements")
+            .select("id, title, body, created_at")
+            .eq("organization_id", org.id)
+            .is("removed_at", null)
+            .order("created_at", { ascending: false });
 
-      setAnnouncements(announcementData || []);
+        if (announcementError) throw announcementError;
+
+        if (requestId === requestRef.current) {
+          setAnnouncements(announcementData || []);
+        }
+      } else {
+        setAnnouncements([]);
+      }
     } catch (error) {
-      console.error("error loading organization details:", error);
-      setIsMember(false);
-      setAnnouncements([]);
+      if (requestId === requestRef.current) {
+        console.error("error loading organization details:", error);
+      }
     } finally {
-      setMembershipLoading(false);
+      if (requestId === requestRef.current) {
+        setMembershipLoading(false);
+      }
     }
   };
 
+  // submit membership application
   const handleSubmitApplication = async (message) => {
     try {
       const {
@@ -120,13 +163,21 @@ export default function OrgDetails({ route }) {
 
       if (applicationError) {
         if (applicationError.code === "23505") {
+          setApplicationSubmitted(true);
+
           throw new Error(
-            "You already have a pending application for this organization.",
+            "You already have an application for this organization.",
           );
         }
 
         throw applicationError;
       }
+
+      // immediately update the application button
+      setApplicationSubmitted(true);
+
+      // refresh organization status in the background
+      checkOrganizationStatus(true);
 
       return true;
     } catch (error) {
@@ -135,9 +186,17 @@ export default function OrgDetails({ route }) {
     }
   };
 
-  useEffect(() => {
-    checkMembership();
-  }, [org.id]);
+  // silently refresh organization data whenever the screen gains focus
+  useFocusEffect(
+    useCallback(() => {
+      checkOrganizationStatus(true);
+
+      // invalidate pending requests when leaving the screen
+      return () => {
+        requestRef.current += 1;
+      };
+    }, [org.id]),
+  );
 
   const formatTime = (date) =>
     new Date(date).toLocaleString([], {
@@ -187,6 +246,14 @@ export default function OrgDetails({ route }) {
                     fullWidth={false}
                     disabled
                   />
+                ) : applicationSubmitted ? (
+                  <AppButton
+                    title="Application Submitted"
+                    variant="secondary"
+                    size="sm"
+                    fullWidth={false}
+                    disabled
+                  />
                 ) : (
                   <>
                     <AppButton
@@ -194,7 +261,6 @@ export default function OrgDetails({ route }) {
                       size="sm"
                       fullWidth={false}
                       onPress={() => {
-                        console.log("apply button pressed");
                         Keyboard.dismiss();
                         sheetRef.current?.open();
                       }}
@@ -239,7 +305,7 @@ export default function OrgDetails({ route }) {
         </View>
       </TabScroll>
 
-      {!membershipLoading && !isMember && (
+      {!membershipLoading && !isMember && !applicationSubmitted && (
         <ApplicationSheet ref={sheetRef} onSubmit={handleSubmitApplication} />
       )}
     </View>

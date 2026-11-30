@@ -1,5 +1,5 @@
-
 import { useCallback, useEffect, useState } from "react";
+import { Loader2, RefreshCw, Trash2, X, AlertTriangle } from "lucide-react";
 import supabase from "../lib/supabase";
 
 const REMOVAL_REASONS = [
@@ -127,158 +127,213 @@ function Announcements() {
     });
   };
 
+  const getAudienceBadge = (audience) => {
+    const badge = {
+      all: { class: "badge-primary", label: "All Students" },
+      members: { class: "badge-info", label: "Members Only" },
+      officers: { class: "badge-emerald", label: "Officers Only" },
+    };
+    return badge[audience?.toLowerCase()] || { class: "badge-neutral", label: audience };
+  };
+
   return (
-    <div className="space-y-5 pb-6 text-white">
-      <div>
-        <h2 className="text-xl font-semibold">Announcements</h2>
-        <p className="mt-1 text-sm text-[#AEB8D5]">
-          Manage announcements published by organizations.
-        </p>
+    <div className="space-y-6">
+      {/* Page Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <p className="text-xs font-semibold tracking-widest text-muted uppercase">
+            Data Management
+          </p>
+          <h1 className="font-display font-bold text-3xl text-primary mt-1">
+            Announcements
+          </h1>
+          <p className="mt-2 text-sm text-tertiary">
+            Manage announcements published by organizations.
+          </p>
+        </div>
+
+        <button
+          onClick={() => {
+            setLoading(true);
+            fetchAnnouncements();
+          }}
+          disabled={loading}
+          className="btn btn-secondary flex items-center gap-2"
+        >
+          <RefreshCw size={16} strokeWidth={2} className={loading ? "animate-spin" : ""} />
+          Refresh
+        </button>
       </div>
 
-      <div className="rounded-xl bg-[#383C55] p-4 md:p-5">
-        <div className="mb-5 flex items-center justify-between">
+      {/* Announcements List */}
+      <div className="card card-elevated overflow-hidden">
+        <div className="p-5 border-b border-subtle flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
-            <h3 className="font-semibold">Organization announcements</h3>
-            <p className="mt-1 text-xs text-[#AEB8D5]">
-              {announcements.length} announcement
-              {announcements.length !== 1 ? "s" : ""}
+            <h3 className="font-semibold text-primary">Organization Announcements</h3>
+            <p className="mt-0.5 text-xs text-muted">
+              {announcements.length} announcement{announcements.length !== 1 ? "s" : ""}
             </p>
           </div>
-
-          <button
-            onClick={() => {
-              setLoading(true);
-              fetchAnnouncements();
-            }}
-            disabled={loading}
-            className="rounded-lg bg-[#484D68] px-3 py-2 text-xs font-medium text-white transition hover:bg-[#555B78] disabled:opacity-50"
-          >
-            {loading ? "Loading..." : "Refresh"}
-          </button>
         </div>
 
         {errorMessage && !selectedAnnouncement && (
-          <div className="mb-4 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">
-            {errorMessage}
+          <div className="mx-4 mt-4 card border-error-border bg-error-bg p-3 flex items-start gap-3 animate-slideUp">
+            <AlertTriangle className="w-5 h-5 text-error flex-shrink-0 mt-0.5" strokeWidth={2} />
+            <p className="text-error text-sm">{errorMessage}</p>
           </div>
         )}
 
-        {loading ? (
-          <p className="py-10 text-center text-sm text-[#AEB8D5]">
-            Loading announcements...
-          </p>
-        ) : announcements.length === 0 ? (
-          <p className="py-10 text-center text-sm text-[#AEB8D5]">
-            No announcements found.
-          </p>
-        ) : (
-          <div className="space-y-3">
-            {announcements.map((announcement) => (
+        <div className="divide-y divide-subtle">
+          {loading ? (
+            <div className="flex flex-col items-center justify-center py-12">
+              <Loader2 className="w-8 h-8 animate-spin text-accent mb-3" strokeWidth={2} />
+              <p className="text-muted">Loading announcements...</p>
+            </div>
+          ) : announcements.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-12 px-4 text-center">
+              <svg className="w-16 h-16 text-muted opacity-30 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+              </svg>
+              <p className="font-medium text-secondary mb-1">No announcements found</p>
+              <p className="text-sm text-muted">Announcements from organizations will appear here</p>
+            </div>
+          ) : (
+            announcements.map((announcement, index) => (
               <div
                 key={announcement.id}
-                className="rounded-lg border border-[#50546C] bg-[#30344B] p-4"
+                className="p-5 hover:bg-tertiary/50 transition-colors animate-slideUp"
+                style={{ animationDelay: `${Math.min(index * 30, 300)}ms` }}
               >
-                <div className="flex flex-col justify-between gap-4 sm:flex-row">
+                <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
                   <div className="min-w-0 flex-1">
-                    <div className="mb-2 flex flex-wrap items-center gap-2">
-                      <span className="rounded-full bg-[#484D68] px-2.5 py-1 text-[10px] font-semibold text-[#D9B77D]">
-                        {announcement.organization?.name ??
-                          "Unknown organization"}
+                    <div className="flex flex-wrap items-center gap-2 mb-2">
+                      <span className="badge badge-primary">
+                        {announcement.organization?.name ?? "Unknown organization"}
                       </span>
 
-                      <span className="rounded-full bg-[#484D68] px-2.5 py-1 text-[10px] text-[#C5CDE2]">
-                        {announcement.audience}
-                      </span>
+                      {(() => {
+                        const b = getAudienceBadge(announcement.audience);
+                        return <span className={b.class}>{b.label}</span>;
+                      })()}
                     </div>
 
-                    <h4 className="text-base font-semibold text-white">
+                    <h4 className="font-semibold text-lg text-primary mb-2">
                       {announcement.title}
                     </h4>
 
-                    <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed text-[#C5CDE2]">
+                    <p className="text-sm leading-relaxed text-tertiary whitespace-pre-wrap break-words">
                       {announcement.body}
                     </p>
 
-                    <p className="mt-3 text-xs text-[#AEB8D5]">
+                    <p className="mt-3 text-xs text-muted flex items-center gap-1">
+                      <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                      </svg>
                       Published: {formatDate(announcement.created_at)}
                     </p>
                   </div>
 
-                  <div className="flex shrink-0 items-start">
+                  <div className="flex shrink-0 items-center justify-center">
                     <button
                       onClick={() => openDeleteModal(announcement)}
-                      className="rounded-lg bg-[#713D4A] px-4 py-2 text-xs font-semibold text-[#FF9A9A] transition hover:bg-[#854958]"
+                      className="btn btn-danger btn-sm"
+                      aria-label={`Delete announcement: ${announcement.title}`}
                     >
-                      Delete
+                      <Trash2 size={14} strokeWidth={2} />
                     </button>
                   </div>
                 </div>
               </div>
-            ))}
-          </div>
-        )}
+            ))
+          )}
+        </div>
       </div>
 
+      {/* Delete Confirmation Modal */}
       {selectedAnnouncement && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-          <div className="w-full max-w-md rounded-xl border border-[#50546C] bg-[#383C55] p-5 shadow-xl">
-            <h3 className="text-lg font-semibold text-white">
-              Remove announcement
-            </h3>
-
-            <p className="mt-2 text-sm text-[#C5CDE2]">
-              You are about to permanently delete:
-            </p>
-
-            <p className="mt-2 rounded-lg bg-[#30344B] p-3 text-sm font-semibold text-white">
-              {selectedAnnouncement.title}
-            </p>
-
-            <label className="mt-5 block text-sm font-medium text-white">
-              Reason for removal
-            </label>
-
-            <select
-              value={selectedReason}
-              onChange={(event) => {
-                setSelectedReason(event.target.value);
-                setErrorMessage("");
-              }}
-              className="mt-2 w-full rounded-lg border border-[#50546C] bg-[#30344B] px-3 py-3 text-sm text-white outline-none focus:border-[#D9B77D]"
-            >
-              <option value="" disabled>
-                Select a reason
-              </option>
-
-              {REMOVAL_REASONS.map((reason) => (
-                <option key={reason} value={reason}>
-                  {reason}
-                </option>
-              ))}
-            </select>
-
-            {selectedReason === "Other" && (
-              <textarea
-                value={customReason}
-                onChange={(event) => setCustomReason(event.target.value)}
-                placeholder="Enter the reason for removal..."
-                rows={3}
-                className="mt-3 w-full resize-none rounded-lg border border-[#50546C] bg-[#30344B] px-3 py-3 text-sm text-white outline-none placeholder:text-[#8992AD] focus:border-[#D9B77D]"
-              />
-            )}
-
-            {errorMessage && (
-              <p className="mt-3 text-sm text-red-300">
-                {errorMessage}
-              </p>
-            )}
-
-            <div className="mt-6 flex justify-end gap-3">
+        <div className="modal-backdrop" onClick={closeDeleteModal}>
+          <div className="modal max-w-md w-full" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-error-bg flex items-center justify-center">
+                  <AlertTriangle size={20} className="text-error" strokeWidth={2} />
+                </div>
+                <h3 className="modal-title">Remove Announcement</h3>
+              </div>
               <button
                 onClick={closeDeleteModal}
                 disabled={deletingId !== null}
-                className="rounded-lg bg-[#484D68] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#555B78] disabled:opacity-50"
+                className="modal-close"
+                aria-label="Close modal"
+              >
+                <X size={20} strokeWidth={2} />
+              </button>
+            </div>
+
+            <div className="modal-body space-y-4">
+              <p className="text-sm text-tertiary">
+                You are about to permanently delete this announcement:
+              </p>
+
+              <div className="card p-4">
+                <p className="font-semibold text-primary">{selectedAnnouncement.title}</p>
+                <p className="mt-1 text-xs text-tertiary">
+                  From: {selectedAnnouncement.organization?.name ?? "Unknown organization"}
+                </p>
+              </div>
+
+              <div>
+                <label htmlFor="removal-reason" className="label">Reason for Removal</label>
+                <select
+                  id="removal-reason"
+                  value={selectedReason}
+                  onChange={(event) => {
+                    setSelectedReason(event.target.value);
+                    setErrorMessage("");
+                  }}
+                  className="input"
+                  disabled={deletingId !== null}
+                >
+                  <option value="" disabled>
+                    Select a reason
+                  </option>
+
+                  {REMOVAL_REASONS.map((reason) => (
+                    <option key={reason} value={reason}>
+                      {reason}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {selectedReason === "Other" && (
+                <div>
+                  <label htmlFor="custom-reason" className="label">Custom Reason</label>
+                  <textarea
+                    id="custom-reason"
+                    value={customReason}
+                    onChange={(event) => setCustomReason(event.target.value)}
+                    placeholder="Enter the reason for removal..."
+                    rows={3}
+                    className="input resize-none"
+                    disabled={deletingId !== null}
+                  />
+                </div>
+              )}
+
+              {errorMessage && (
+                <div className="card border-error-border bg-error-bg p-3 flex items-start gap-3">
+                  <AlertTriangle className="w-5 h-5 text-error flex-shrink-0 mt-0.5" strokeWidth={2} />
+                  <p className="text-error text-sm">{errorMessage}</p>
+                </div>
+              )}
+            </div>
+
+            <div className="modal-footer">
+              <button
+                onClick={closeDeleteModal}
+                disabled={deletingId !== null}
+                className="btn btn-secondary"
               >
                 Cancel
               </button>
@@ -290,15 +345,23 @@ function Announcements() {
                   !selectedReason ||
                   (selectedReason === "Other" && !customReason.trim())
                 }
-                className="rounded-lg bg-[#713D4A] px-4 py-2.5 text-sm font-semibold text-[#FF9A9A] transition hover:bg-[#854958] disabled:cursor-not-allowed disabled:opacity-50"
+                className="btn btn-danger flex items-center gap-2"
               >
-                {deletingId !== null
-                  ? "Removing..."
-                  : "Confirm deletion"}
+                {deletingId !== null ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" strokeWidth={2} />
+                    Removing...
+                  </>
+                ) : (
+                  <>
+                    <Trash2 size={16} strokeWidth={2} />
+                    Confirm Deletion
+                  </>
+                )}
               </button>
             </div>
 
-            <p className="mt-4 text-xs text-[#AEB8D5]">
+            <p className="px-6 pb-4 text-xs text-muted text-center">
               This action is permanent. The organization will receive a
               notification explaining the removal.
             </p>
