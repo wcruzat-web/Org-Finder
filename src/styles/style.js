@@ -388,9 +388,21 @@ export const bottomNav = StyleSheet.create({
 export const sheets = StyleSheet.create({
   content: {
     flex: 1,
-    padding: spacing.md,
     gap: spacing.sm,
     backgroundColor: colors.surface,
+    padding: spacing.md,
+    paddingBottom: spacing.xl,
+  },
+  container: {
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: spacing["2xl"],
+    borderTopRightRadius: spacing["2xl"],
+    paddingVertical: spacing.md,
+  },
+  handle: {
+    backgroundColor: colors.textPrimary,
+    width: spacing.xs*10,
+    height: spacing.xs,
   },
 });
 
@@ -544,6 +556,18 @@ export const card = StyleSheet.create({
     opacity: 0.7,
     transform: [{ scale: 0.98 }],
   },
+  switchText: { flexShrink: 1 },
+  actionFilled: { backgroundColor: colors.elevated, borderRadius: spacing.lg },
+  actionBadge: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    backgroundColor: colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  actionText: { flex: 1 },
+  actionDisabled: { opacity: 0.5 },
 });
 
 // Notification Cards
