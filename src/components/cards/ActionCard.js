@@ -19,7 +19,7 @@ export default function ActionCard({
   subtitle,
   icon,
   onPress,
-  variant = "filled",
+  variant = "plain",
   showChevron = true,
   disabled = false,
   style,

@@ -1,4 +1,5 @@
 export { default as OrgCard } from "./OrgCard";
+export { default as ApplicationCard } from "./ApplicationCard";
 export { default as NotificationCard } from "./NotificationCard";
 export { default as AnnouncementCard } from "./AnnouncementCard";
 export { default as SwitchCard } from "./SwitchCard";

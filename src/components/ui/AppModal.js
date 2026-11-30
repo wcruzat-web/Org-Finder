@@ -11,6 +11,7 @@ export default function AppModal({
   type = "alert",
   title,
   message,
+  children,
   confirmText,
   cancelText = "Cancel",
   onConfirm,
@@ -66,9 +67,11 @@ export default function AppModal({
             </AppText>
           )}
 
-          <AppText variant="body" tone="secondary">
+          {message? (
+            <AppText variant="body" tone="secondary">
             {message}
           </AppText>
+          ) : children? (children) : null}
 
           {/* Buttons */}
           <View style={layout.buttonContainer}>

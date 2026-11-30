@@ -562,7 +562,6 @@ export const card = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 12,
-    backgroundColor: colors.surface,
     alignItems: "center",
     justifyContent: "center",
   },

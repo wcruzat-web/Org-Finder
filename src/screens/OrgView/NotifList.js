@@ -143,6 +143,7 @@ export default function NotifList() {
                 message={`${applicantName} sent an application form to your organization.`}
                 time={formatTime(item.sent_at)}
                 read={!!item.read_at}
+                onPress={console.log("napipindot naman")}
               />
             );
           })

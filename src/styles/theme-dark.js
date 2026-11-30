@@ -24,7 +24,7 @@ export const colors = {
   warning: "#E5B567",
   warningBg: "#3A2F1A",
   error: "#F28B82",
-  errorBg: "#3D2226",
+  errorBg: "#7e3540",
   info: "#7FB2E5",
   infoBg: "#1E3048",
 };
