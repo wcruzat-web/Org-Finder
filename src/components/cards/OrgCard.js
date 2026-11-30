@@ -14,7 +14,6 @@ export default function OrgCard({
   status,
   memberCount,
   tag,
-  slots,
   onPress,
   style,
 }) {
@@ -75,7 +74,7 @@ export default function OrgCard({
           <View style={card.stat}>
             <Users size={16} color={cardColors.icon} />
             <AppText variant="caption" tone="primary">
-              {slots} Slots Available
+              {memberCount} Members
             </AppText>
           </View>
           <AppButton

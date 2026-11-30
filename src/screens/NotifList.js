@@ -174,6 +174,7 @@ export default function NotifList() {
                 message={content.message}
                 time={formatTime(item.sent_at)}
                 read={!!item.read_at}
+                onPress={console.log("napipindot naman")}
               />
             );
           })

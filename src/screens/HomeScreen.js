@@ -234,7 +234,7 @@ export default function HomeScreen() {
                 tags={[org.category]}
                 description={org.reason}
                 tag="Recommended"
-                slots={org.memberCount}
+                memberCount={org.memberCount}
                 onPress={() => navigation.navigate("OrgDetail", { org })}
               />
             )}

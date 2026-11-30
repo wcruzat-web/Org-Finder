@@ -15,7 +15,7 @@ const AppInput = forwardRef(function AppInput(
   {
     variant = "default",
     as: Field = TextInput,
-    showFilter = true,
+    showFilter,
     onFilterPress,
     label,
     error,

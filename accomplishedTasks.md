@@ -50,3 +50,10 @@
 7. Removed the vacancies, both in database and admin interface
 8. Implementation of inactive account rule for organization, added to admin dashboard
 <!-- I NEED: applicants card for specific tab -->
+
+## Accomplished [11/30] - Jaed
+
+1. Minor Fix to Sheet styling
+2. Application Cards
+3. Buttons for Settings
+4. Edit Profile and Background

@@ -33,7 +33,6 @@ export default function MemberCard({
   response,
   appliedAt,
   status = "pending",
-  onPress,
   onConfirm,
   onReject,
   onLeave,
@@ -48,15 +47,10 @@ export default function MemberCard({
       ? { tone: "info", label: "Officer" }
       : { tone: "muted", label: "Member" };
 
-  const Root = onPress ? Pressable : View;
-  const rootProps = onPress
-    ? { onPress, accessibilityRole: "button", accessibilityLabel: name }
-    : {};
-
   const longResponse = (response?.length ?? 0) > LONG_RESPONSE;
 
   return (
-    <Root {...rootProps} style={[card.base, card.default, style]}>
+    <View style={[card.base, card.default, style]}>
       <View style={memberCard.header}>
         <Avatar name={name} image={image} showPlaceholder={false} />
 
@@ -139,6 +133,6 @@ export default function MemberCard({
           ) : null}
         </>
       ) : null}
-    </Root>
+    </View>
   );
 }

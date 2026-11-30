@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
-import { View } from "react-native";
+import { View, ActivityIndicator } from "react-native";
 import { useNavigation } from "@react-navigation/native";
-import { OrgCard } from "../components/cards";
+import { OrgCard, ApplicationCard } from "../components/cards";
 import { TabScroll, AppInput, SegmentedTabs } from "../components/ui";
 
 import { layout } from "../styles/style.js";
@@ -12,6 +12,8 @@ const FILTERS = [
   { key: "all", label: "All" },
   { key: "applications", label: "Applications" },
 ];
+
+const status_test = ["accepted", "pending", "rejected"];
 
 export default function OrgList() {
   const navigation = useNavigation();
@@ -104,16 +106,40 @@ export default function OrgList() {
       </View>
 
       <View style={layout.content}>
-        {filteredOrganizations.map((org) => (
-          <OrgCard
-            key={org.id}
-            name={org.name}
-            tags={[org.category, org.subcategory]}
-            description={org.description}
-            memberCount={org.memberCount}
-            onPress={() => navigation.navigate("OrgDetail", { org })}
-          />
-        ))}
+        {loading ? (
+          <ActivityIndicator />
+        ) : filter === "all" ? (
+          filteredOrganizations.length > 0 ? (
+            filteredOrganizations.map((org) => (
+              <OrgCard
+                key={org.id}
+                name={org.name}
+                tags={[org.category, org.subcategory]}
+                description={org.description}
+                memberCount={org.memberCount}
+                onPress={() => navigation.navigate("OrgDetail", { org })}
+              />
+            ))
+          ) : (
+            <AppText variant="caption" tone="disabled">
+              No Organizations found.
+            </AppText>
+          )
+        ) : filter === "applications" ? (
+          Array.from({ length: 3 }).map((_, i) => (
+            <ApplicationCard
+              key={i}
+              name="Org Name"
+              tags={["Casual"]}
+              status={status_test[i]}
+              date="December 8, 2026"
+            />
+          ))
+        ) : (
+          <AppText variant="caption" tone="disabled">
+            No Organizations found.
+          </AppText>
+        )}
       </View>
     </TabScroll>
   );
