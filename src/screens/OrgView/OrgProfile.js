@@ -1,6 +1,7 @@
-import { useRef, useState } from "react";
-import { View, Image, Alert } from "react-native";
+import { useRef, useState, useEffect } from "react";
+import { View, Image, Alert, ActivityIndicator } from "react-native";
 import * as ImagePicker from "expo-image-picker";
+import * as FileSystem from "expo-file-system/legacy";
 import {
   TabScroll,
   AppText,
@@ -12,13 +13,16 @@ import {
 import { SwitchCard, ActionCard } from "../../components/cards";
 import { layout, card } from "../../styles/style";
 import { logoutUser } from "../../../library/services/authService";
+import supabase from "../../../library/supabase";
 
 import DefaultBanner from "../../../assets/banner-placeholder.png";
 import { useNavigation } from "@react-navigation/native";
 import { ImageIcon } from "lucide-react-native";
 import PlusIcon from "../../../assets/icons/PlusIcon";
 
-export default function OrgProfile() {
+const BACKEND_URL = "https://org-finder-backend.onrender.com";
+
+export default function OrgProfile({ organization, loadingOrganization }) {
   const navigation = useNavigation();
 
   const previewImageRef = useRef(null);
@@ -30,6 +34,8 @@ export default function OrgProfile() {
   const [selectedBanner, setSelectedBanner] = useState(null);
   const [previewBanner, setPreviewBanner] = useState(null);
 
+  const [uploadingImage, setUploadingImage] = useState(false);
+
   const [modal, setModal] = useState({
     visible: false,
     title: "",
@@ -40,6 +46,13 @@ export default function OrgProfile() {
     cancelText: "Cancel",
     onConfirm: null,
   });
+
+  // synchronize the displayed image with the organization data
+  useEffect(() => {
+    const imageUrl = organization?.profile_image_url || null;
+
+    setSelectedImage(imageUrl ? { uri: imageUrl } : null);
+  }, [organization?.profile_image_url]);
 
   const showModal = (title, message, options = {}) => {
     setModal({
@@ -58,7 +71,135 @@ export default function OrgProfile() {
     setModal((prev) => ({ ...prev, visible: false }));
   };
 
-  // Profile picture picker
+  // upload organization profile picture to imagekit and save its url in supabase
+  const uploadProfileImage = async (image) => {
+    if (!organization?.id) {
+      throw new Error("No organization selected.");
+    }
+
+    if (!image?.uri) {
+      throw new Error("Please select an image first.");
+    }
+
+    const {
+      data: { session },
+      error: sessionError,
+    } = await supabase.auth.getSession();
+
+    if (sessionError) throw sessionError;
+
+    if (!session?.access_token || !session.user) {
+      throw new Error("Your session has expired. Please log in again.");
+    }
+
+    // request imagekit authentication from the existing backend
+    const authResponse = await fetch(
+      `${BACKEND_URL.replace(/\/$/, "")}/api/imagekit/auth`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${session.access_token}`,
+          "Content-Type": "application/json",
+        },
+      },
+    );
+
+    const authText = await authResponse.text();
+
+    let authResult;
+
+    try {
+      authResult = JSON.parse(authText);
+    } catch {
+      throw new Error(
+        `Render returned an invalid response (${authResponse.status}): ${authText.slice(0, 300)}`,
+      );
+    }
+
+    if (!authResponse.ok || !authResult.success) {
+      throw new Error(
+        authResult.message || "Unable to authenticate the image upload.",
+      );
+    }
+
+    const { token, expire, signature, publicKey } = authResult.data || {};
+
+    if (!token || !expire || !signature || !publicKey) {
+      throw new Error("The backend returned incomplete ImageKit credentials.");
+    }
+
+    const fileName =
+      image.fileName ||
+      `organization-${organization.id}-${Date.now()}.${image.mimeType?.split("/")[1] || "jpg"}`;
+
+    const mimeType = image.mimeType || "image/jpeg";
+
+    // read the selected image as base64
+    const base64Image = await FileSystem.readAsStringAsync(image.uri, {
+      encoding: FileSystem.EncodingType.Base64,
+    });
+
+    if (!base64Image) {
+      throw new Error("Unable to read the selected image.");
+    }
+
+    // prepare imagekit upload form data
+    const formData = new FormData();
+
+    formData.append("file", `data:${mimeType};base64,${base64Image}`);
+    formData.append("fileName", fileName);
+    formData.append("publicKey", publicKey);
+    formData.append("token", token);
+    formData.append("expire", String(expire));
+    formData.append("signature", signature);
+    formData.append("folder", "/orgfinder/profiles");
+
+    // upload image to imagekit
+    const uploadResponse = await fetch(
+      "https://upload.imagekit.io/api/v1/files/upload",
+      {
+        method: "POST",
+        body: formData,
+      },
+    );
+
+    const uploadText = await uploadResponse.text();
+
+    let uploadResult;
+
+    try {
+      uploadResult = JSON.parse(uploadText);
+    } catch {
+      throw new Error(
+        `ImageKit returned an invalid response (${uploadResponse.status}): ${uploadText.slice(0, 300)}`,
+      );
+    }
+
+    if (!uploadResponse.ok || !uploadResult.url) {
+      throw new Error(
+        uploadResult.message || "ImageKit was unable to upload the image.",
+      );
+    }
+
+    // save the uploaded image url to the selected organization
+    const { data: updatedOrganization, error: updateError } = await supabase
+      .from("organizations")
+      .update({
+        profile_image_url: uploadResult.url,
+      })
+      .eq("id", organization.id)
+      .select("id, name, category, description, profile_image_url")
+      .single();
+
+    if (updateError) throw updateError;
+
+    // immediately update the displayed profile image
+    setSelectedImage({ uri: updatedOrganization.profile_image_url });
+
+    return updatedOrganization.profile_image_url;
+  };
+
+  // profile picture picker
   const pickImage = async () => {
     try {
       const permission =
@@ -89,7 +230,7 @@ export default function OrgProfile() {
     }
   };
 
-  // Background image picker
+  // background image picker
   const pickBanner = async () => {
     try {
       const permission =
@@ -115,11 +256,12 @@ export default function OrgProfile() {
         setPreviewBanner(result.assets[0]);
       }
     } catch (error) {
-      console.error("Banner picker error:", error);
+      console.error("Image picker error:", error);
       Alert.alert("Error", "Unable to select background image.");
     }
   };
 
+  // open the profile picture editor
   const editProfile = () => {
     previewImageRef.current = selectedImage;
     setPreviewImage(selectedImage);
@@ -132,12 +274,45 @@ export default function OrgProfile() {
       type: "confirmCancel",
       confirmText: "Confirm",
       cancelText: "Cancel",
-      onConfirm: () => {
-        setSelectedImage(previewImageRef.current);
+      onConfirm: async () => {
+        const imageToUpload = previewImageRef.current;
+
+        if (
+          !imageToUpload?.uri ||
+          imageToUpload.uri === organization?.profile_image_url
+        ) {
+          showModal(
+            "No New Image",
+            "Please select a new profile picture first.",
+          );
+          return;
+        }
+
+        try {
+          setUploadingImage(true);
+
+          await uploadProfileImage(imageToUpload);
+
+          showModal(
+            "Success",
+            "Organization profile picture has been updated.",
+          );
+        } catch (error) {
+          console.error("organization image upload error:", error);
+
+          showModal(
+            "Upload Failed",
+            error.message ||
+              "Unable to update the organization profile picture.",
+          );
+        } finally {
+          setUploadingImage(false);
+        }
       },
     });
   };
 
+  // open the background editor
   const editBackground = () => {
     previewBannerRef.current = selectedBanner;
     setPreviewBanner(selectedBanner);
@@ -156,6 +331,7 @@ export default function OrgProfile() {
     });
   };
 
+  // log out the authenticated user
   const handleLogout = async () => {
     try {
       await logoutUser();
@@ -163,10 +339,10 @@ export default function OrgProfile() {
       showModal("Logged Out", "You have successfully logged out.");
     } catch (error) {
       showModal("Logout Failed", error.message);
-      return;
     }
   };
 
+  // show the logout confirmation modal
   const confirmLogout = () => {
     showModal("Menu", "Log out of OrgFinder?", {
       type: "confirmCancel",
@@ -179,23 +355,19 @@ export default function OrgProfile() {
   return (
     <>
       <TabScroll contentStyle={layout.screen} useNavPadding={false}>
-        {/* Banner kontiner */}
+        {/* banner */}
         <View style={layout.banner}>
-          {/* Ba is nner picshur */}
           <Image
             source={
-              selectedBanner
-                ? { uri: selectedBanner.uri }
-                : DefaultBanner
+              selectedBanner ? { uri: selectedBanner.uri } : DefaultBanner
             }
             style={{ width: "100%", height: "100%" }}
             resizeMode="cover"
           />
 
-          {/* Frufayl */}
           <View style={layout.profileSection}>
             <Avatar
-              name={null}
+              name={organization?.name || null}
               image={selectedImage?.uri ?? null}
               size="profile"
             />
@@ -203,43 +375,43 @@ export default function OrgProfile() {
         </View>
 
         <View style={[layout.content, layout.stack]}>
-          {/* Name and filter tag continer */}
+          {/* organization name and category */}
           <View style={layout.columnCenter}>
             <AppText variant="headline" align="center">
-              Organization Name
+              {loadingOrganization
+                ? "Loading organization..."
+                : organization?.name || "Organization Name"}
             </AppText>
-            <Pill label="Non-Academic" tone="muted" />
+
+            <Pill
+              label={organization?.category || "Category unavailable"}
+              tone="muted"
+            />
           </View>
 
-          {/* Description */}
+          {/* organization description */}
           <View style={layout.stackInside}>
             <AppText variant="label">About</AppText>
             <AppText variant="caption" style={card.description}>
-              Org description goes here.
+              {organization?.description || "No description available."}
             </AppText>
           </View>
 
-          {/* Settings and Switch Account */}
+          {/* settings and switch account */}
           <View style={layout.stack}>
             <View style={[card.base, card.default, layout.stackInside]}>
               <AppText variant="bodySmall">Edit Info</AppText>
 
-              <ActionCard
-                title="Edit Profile Picture"
-                onPress={editProfile}
-              />
+              <ActionCard title="Edit Profile Picture" onPress={editProfile} />
 
-              <ActionCard
-                title="Edit Background"
-                onPress={editBackground}
-              />
+              <ActionCard title="Edit Background" onPress={editBackground} />
             </View>
 
             <View style={[card.base, card.default, layout.stackInside]}>
               <View style={layout.stackInside}>
                 <AppText variant="bodySmall">Switch Account</AppText>
                 <SwitchCard
-                  name="Back to Account" // Replace with user's name
+                  name="Back to Account"
                   onPress={() => navigation.navigate("MainTabs")}
                 />
               </View>
@@ -255,9 +427,11 @@ export default function OrgProfile() {
         title={modal.title}
         message={modal.message}
         type={modal.type}
-        confirmText={modal.confirmText}
+        confirmText={uploadingImage ? "Uploading..." : modal.confirmText}
         cancelText={modal.cancelText}
         onConfirm={() => {
+          if (uploadingImage) return;
+
           const callback = modal.onConfirm;
           closeModal();
           callback?.();
@@ -307,8 +481,11 @@ export default function OrgProfile() {
               onPress={pickImage}
             />
 
+            {uploadingImage && <ActivityIndicator />}
+
             <AppText variant="caption">
-              Image preview only. Nothing will be uploaded or saved.
+              Your organization profile picture will be uploaded to ImageKit and
+              saved when you confirm.
             </AppText>
           </View>
         ) : modal.title === "Change Background" ? (
@@ -321,9 +498,7 @@ export default function OrgProfile() {
           >
             <Image
               source={
-                previewBanner
-                  ? { uri: previewBanner.uri }
-                  : DefaultBanner
+                previewBanner ? { uri: previewBanner.uri } : DefaultBanner
               }
               style={{
                 width: "100%",

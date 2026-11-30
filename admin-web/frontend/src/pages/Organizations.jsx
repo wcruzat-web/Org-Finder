@@ -9,6 +9,7 @@ import {
   assignOrganizationOfficer,
   removeOrganizationOfficer,
 } from "../services/organizationOfficerService";
+import { uploadOrganizationImage } from "../services/imagekitService";
 import supabase from "../lib/supabase";
 import {
   Plus,
@@ -20,10 +21,14 @@ import {
   ChevronDown,
   Building2,
   Loader2,
+  ImagePlus,
 } from "lucide-react";
 
 const courses = [
-  { label: "BS Agricultural and Biosystems Engineering", value: "BS Agricultural and Biosystems Engineering" },
+  {
+    label: "BS Agricultural and Biosystems Engineering",
+    value: "BS Agricultural and Biosystems Engineering",
+  },
   { label: "BS Architecture", value: "BS Architecture" },
   { label: "BS Civil Engineering", value: "BS Civil Engineering" },
   { label: "BS Computer Engineering", value: "BS Computer Engineering" },
@@ -43,6 +48,9 @@ function Organizations() {
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("All");
   const [error, setError] = useState("");
+  const [selectedImage, setSelectedImage] = useState(null);
+  const [imagePreview, setImagePreview] = useState("");
+  const [uploadingImage, setUploadingImage] = useState(false);
 
   const [showOfficerModal, setShowOfficerModal] = useState(false);
   const [selectedOrganization, setSelectedOrganization] = useState(null);
@@ -141,13 +149,52 @@ function Organizations() {
     setForm((prev) => ({ ...prev, [name]: value }));
   };
 
+  const handleImageChange = (e) => {
+    const file = e.target.files?.[0];
+
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      setError("Please select a valid image file.");
+      e.target.value = "";
+      return;
+    }
+
+    if (imagePreview) {
+      URL.revokeObjectURL(imagePreview);
+    }
+
+    setSelectedImage(file);
+    setImagePreview(URL.createObjectURL(file));
+    setError("");
+  };
+
+  const resetOrganizationImage = () => {
+    if (imagePreview) {
+      URL.revokeObjectURL(imagePreview);
+    }
+
+    setSelectedImage(null);
+    setImagePreview("");
+
+    const input = document.getElementById("organization-image");
+    if (input) input.value = "";
+  };
+
+  const closeOrganizationModal = () => {
+    setShowModal(false);
+    setForm(initialForm);
+    resetOrganizationImage();
+    setError("");
+  };
+
   const handleEligibilityChange = (e) => {
     const value = e.target.value;
 
     setForm((prev) => ({
       ...prev,
       course_eligibility: value,
-      eligible_courses: value === "all" ? null : prev.eligible_courses,
+      eligible_courses: value === "all" ? [] : prev.eligible_courses,
     }));
   };
 
@@ -177,13 +224,23 @@ function Organizations() {
         return;
       }
 
+      setUploadingImage(true);
+
+      let profileImageUrl = null;
+
+      if (selectedImage) {
+        profileImageUrl = await uploadOrganizationImage(selectedImage);
+      }
+
       await createOrganization({
         ...form,
+        profile_image_url: profileImageUrl,
         eligible_courses:
           form.course_eligibility === "all" ? [] : form.eligible_courses,
       });
 
       setForm(initialForm);
+      resetOrganizationImage();
       setShowModal(false);
 
       await fetchOrganizations();
@@ -191,6 +248,8 @@ function Organizations() {
     } catch (err) {
       console.error("create organization error:", err);
       setError(err.message || "Unable to create organization.");
+    } finally {
+      setUploadingImage(false);
     }
   };
 
@@ -342,7 +401,10 @@ function Organizations() {
       {/* Search & Filter Bar */}
       <div className="card p-4 flex flex-col sm:flex-row gap-4">
         <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted" strokeWidth={2} />
+          <Search
+            className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted"
+            strokeWidth={2}
+          />
           <input
             type="text"
             placeholder="Search organizations..."
@@ -353,7 +415,10 @@ function Organizations() {
         </div>
 
         <div className="relative">
-          <Filter className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted" strokeWidth={2} />
+          <Filter
+            className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted"
+            strokeWidth={2}
+          />
           <select
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
@@ -366,18 +431,34 @@ function Organizations() {
               </option>
             ))}
           </select>
-          <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted pointer-events-none" strokeWidth={2} />
+          <ChevronDown
+            className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted pointer-events-none"
+            strokeWidth={2}
+          />
         </div>
 
         <div className="flex items-center gap-2 text-xs text-muted">
-          <span>{filteredOrganizations.length} of {organizations.length} organizations</span>
+          <span>
+            {filteredOrganizations.length} of {organizations.length}{" "}
+            organizations
+          </span>
         </div>
       </div>
 
       {error && (
         <div className="card border-error-border bg-error-bg p-4 flex items-start gap-3 animate-slideUp">
-          <svg className="w-5 h-5 text-error flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          <svg
+            className="w-5 h-5 text-error flex-shrink-0"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
+            />
           </svg>
           <p className="text-error font-medium">{error}</p>
         </div>
@@ -392,8 +473,12 @@ function Organizations() {
                 <th scope="col" className="w-[56px] text-center"></th>
                 <th scope="col">Organization</th>
                 <th scope="col">Category</th>
-                <th scope="col" className="text-center">Members</th>
-                <th scope="col" className="w-[120px] text-center">Actions</th>
+                <th scope="col" className="text-center">
+                  Members
+                </th>
+                <th scope="col" className="w-[120px] text-center">
+                  Actions
+                </th>
               </tr>
             </thead>
 
@@ -402,7 +487,10 @@ function Organizations() {
                 <tr>
                   <td colSpan="5" className="py-12 text-center">
                     <div className="flex flex-col items-center gap-3 text-muted">
-                      <Loader2 className="w-8 h-8 animate-spin text-accent" strokeWidth={2} />
+                      <Loader2
+                        className="w-8 h-8 animate-spin text-accent"
+                        strokeWidth={2}
+                      />
                       <p>Loading organizations...</p>
                     </div>
                   </td>
@@ -411,9 +499,16 @@ function Organizations() {
                 <tr>
                   <td colSpan="5" className="py-12 text-center">
                     <div className="flex flex-col items-center gap-3 text-muted">
-                      <Building2 className="w-12 h-12 opacity-30" strokeWidth={1} />
-                      <p className="font-medium text-secondary">No organizations found</p>
-                      <p className="text-sm">Try adjusting your search or filters</p>
+                      <Building2
+                        className="w-12 h-12 opacity-30"
+                        strokeWidth={1}
+                      />
+                      <p className="font-medium text-secondary">
+                        No organizations found
+                      </p>
+                      <p className="text-sm">
+                        Try adjusting your search or filters
+                      </p>
                     </div>
                   </td>
                 </tr>
@@ -425,20 +520,36 @@ function Organizations() {
                     style={{ animationDelay: `${Math.min(index * 30, 300)}ms` }}
                   >
                     <td className="w-[56px] text-center">
-                      <div className="w-10 h-10 rounded-xl bg-accent-bg flex items-center justify-center mx-auto">
-                        <Building2 size={18} className="text-accent" strokeWidth={2} />
+                      <div className="w-10 h-10 rounded-xl bg-accent-bg flex items-center justify-center mx-auto overflow-hidden">
+                        {organization.profile_image_url ? (
+                          <img
+                            src={organization.profile_image_url}
+                            alt={`${organization.name} profile`}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <Building2
+                            size={18}
+                            className="text-accent"
+                            strokeWidth={2}
+                          />
+                        )}
                       </div>
                     </td>
 
                     <td>
-                      <p className="font-medium text-primary">{organization.name}</p>
+                      <p className="font-medium text-primary">
+                        {organization.name}
+                      </p>
                       <p className="mt-0.5 text-xs text-tertiary truncate max-w-xs">
                         {organization.description || "No description provided"}
                       </p>
                     </td>
 
                     <td className="capitalize">
-                      <span className="badge badge-neutral">{formatCategory(organization.category)}</span>
+                      <span className="badge badge-neutral">
+                        {formatCategory(organization.category)}
+                      </span>
                     </td>
 
                     <td className="text-center">
@@ -467,22 +578,32 @@ function Organizations() {
 
       {/* Add Organization Modal */}
       {showModal && (
-        <div className="modal-backdrop" onClick={() => { setShowModal(false); setForm(initialForm); setError(""); }}>
-          <div className="modal max-w-lg w-full" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-backdrop" onClick={closeOrganizationModal}>
+          <div
+            className="modal max-w-lg w-full"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="modal-header">
               <h3 className="modal-title">Add Organization</h3>
               <button
-                onClick={() => { setShowModal(false); setForm(initialForm); setError(""); }}
+                onClick={closeOrganizationModal}
                 className="modal-close"
                 aria-label="Close modal"
+                disabled={uploadingImage}
               >
                 <X size={20} strokeWidth={2} />
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="modal-body space-y-4" id="org-form">
+            <form
+              onSubmit={handleSubmit}
+              className="modal-body space-y-4"
+              id="org-form"
+            >
               <div className="form-group">
-                <label htmlFor="org-name" className="label">Organization Name</label>
+                <label htmlFor="org-name" className="label">
+                  Organization Name
+                </label>
                 <input
                   id="org-name"
                   type="text"
@@ -496,8 +617,67 @@ function Organizations() {
                 />
               </div>
 
+              {/* Organization Profile Image */}
               <div className="form-group">
-                <label htmlFor="org-category" className="label">Category</label>
+                <label className="label">Organization Profile Image</label>
+
+                <div className="flex items-center gap-4">
+                  {imagePreview ? (
+                    <img
+                      src={imagePreview}
+                      alt="Organization preview"
+                      className="w-20 h-20 rounded-xl object-cover border border-subtle"
+                    />
+                  ) : (
+                    <div className="w-20 h-20 rounded-xl border border-dashed border-subtle bg-tertiary flex items-center justify-center">
+                      <ImagePlus
+                        size={28}
+                        className="text-muted"
+                        strokeWidth={1.5}
+                      />
+                    </div>
+                  )}
+
+                  <div className="flex flex-col items-start gap-2">
+                    <label
+                      htmlFor="organization-image"
+                      className="btn btn-secondary btn-sm cursor-pointer"
+                    >
+                      <ImagePlus size={14} />
+                      Choose Image
+                    </label>
+
+                    <input
+                      id="organization-image"
+                      type="file"
+                      accept="image/*"
+                      onChange={handleImageChange}
+                      className="hidden"
+                    />
+
+                    {selectedImage && (
+                      <>
+                        <p className="text-xs text-muted max-w-[200px] truncate">
+                          {selectedImage.name}
+                        </p>
+
+                        <button
+                          type="button"
+                          onClick={resetOrganizationImage}
+                          className="text-xs text-error hover:underline"
+                        >
+                          Remove Image
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="org-category" className="label">
+                  Category
+                </label>
                 <select
                   id="org-category"
                   name="category"
@@ -516,7 +696,9 @@ function Organizations() {
               </div>
 
               <div className="form-group">
-                <label htmlFor="org-description" className="label">Description</label>
+                <label htmlFor="org-description" className="label">
+                  Description
+                </label>
                 <textarea
                   id="org-description"
                   name="description"
@@ -529,7 +711,9 @@ function Organizations() {
               </div>
 
               <div className="form-group">
-                <label htmlFor="org-eligibility" className="label">Course Eligibility</label>
+                <label htmlFor="org-eligibility" className="label">
+                  Course Eligibility
+                </label>
                 <select
                   id="org-eligibility"
                   name="course_eligibility"
@@ -544,7 +728,9 @@ function Organizations() {
 
               {form.course_eligibility === "specific" && (
                 <div className="form-group">
-                  <label htmlFor="org-courses" className="label">Eligible Programs</label>
+                  <label htmlFor="org-courses" className="label">
+                    Eligible Programs
+                  </label>
                   <select
                     id="org-courses"
                     multiple
@@ -560,7 +746,8 @@ function Organizations() {
                     ))}
                   </select>
                   <p className="mt-2 text-xs text-muted">
-                    Hold Ctrl (Windows) or Command (Mac) to select multiple programs.
+                    Hold Ctrl (Windows) or Command (Mac) to select multiple
+                    programs.
                   </p>
                 </div>
               )}
@@ -569,8 +756,9 @@ function Organizations() {
             <div className="modal-footer">
               <button
                 type="button"
-                onClick={() => { setShowModal(false); setForm(initialForm); setError(""); }}
+                onClick={closeOrganizationModal}
                 className="btn btn-secondary"
+                disabled={uploadingImage}
               >
                 Cancel
               </button>
@@ -578,8 +766,16 @@ function Organizations() {
                 type="submit"
                 form="org-form"
                 className="btn btn-primary"
+                disabled={uploadingImage}
               >
-                Save Organization
+                {uploadingImage ? (
+                  <>
+                    <Loader2 size={16} className="animate-spin" />
+                    Uploading...
+                  </>
+                ) : (
+                  "Save Organization"
+                )}
               </button>
             </div>
           </div>
@@ -589,11 +785,16 @@ function Organizations() {
       {/* Manage Officers Modal */}
       {showOfficerModal && selectedOrganization && (
         <div className="modal-backdrop" onClick={closeOfficerModal}>
-          <div className="modal max-w-2xl w-full max-h-[90vh]" onClick={(e) => e.stopPropagation()}>
+          <div
+            className="modal max-w-2xl w-full max-h-[90vh]"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="modal-header">
               <div>
                 <h3 className="modal-title">Manage Officers</h3>
-                <p className="mt-0.5 text-sm text-tertiary">{selectedOrganization.name}</p>
+                <p className="mt-0.5 text-sm text-tertiary">
+                  {selectedOrganization.name}
+                </p>
               </div>
               <button
                 onClick={closeOfficerModal}
@@ -607,8 +808,18 @@ function Organizations() {
             <div className="modal-body space-y-6">
               {officerError && (
                 <div className="card border-error-border bg-error-bg p-3 flex items-start gap-3">
-                  <svg className="w-5 h-5 text-error flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                  <svg
+                    className="w-5 h-5 text-error flex-shrink-0 mt-0.5"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
+                    />
                   </svg>
                   <p className="text-error text-sm">{officerError}</p>
                 </div>
@@ -616,9 +827,14 @@ function Organizations() {
 
               {/* Search Students */}
               <div>
-                <label htmlFor="student-search" className="label">Search Student Accounts</label>
+                <label htmlFor="student-search" className="label">
+                  Search Student Accounts
+                </label>
                 <div className="relative">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted" strokeWidth={2} />
+                  <Search
+                    className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted"
+                    strokeWidth={2}
+                  />
                   <input
                     id="student-search"
                     type="text"
@@ -668,8 +884,18 @@ function Organizations() {
                           >
                             {isAssigned ? (
                               <>
-                                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                                <svg
+                                  className="w-3.5 h-3.5"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  viewBox="0 0 24 24"
+                                >
+                                  <path
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    strokeWidth={2}
+                                    d="M5 13l4 4L19 7"
+                                  />
                                 </svg>
                                 Assigned
                               </>
@@ -698,19 +924,31 @@ function Organizations() {
               {/* Current Officers */}
               <div>
                 <div className="flex items-center justify-between mb-3">
-                  <h4 className="font-semibold text-primary">Assigned Officers ({officers.length})</h4>
+                  <h4 className="font-semibold text-primary">
+                    Assigned Officers ({officers.length})
+                  </h4>
                 </div>
 
                 {officerLoading ? (
                   <div className="flex items-center justify-center py-8 text-muted">
-                    <Loader2 className="w-6 h-6 animate-spin mr-2 text-accent" strokeWidth={2} />
+                    <Loader2
+                      className="w-6 h-6 animate-spin mr-2 text-accent"
+                      strokeWidth={2}
+                    />
                     Loading officers...
                   </div>
                 ) : officers.length === 0 ? (
                   <div className="card p-8 text-center">
-                    <UserMinus className="w-12 h-12 mx-auto mb-3 text-muted opacity-30" strokeWidth={1} />
-                    <p className="text-tertiary">No officers assigned to this organization.</p>
-                    <p className="mt-1 text-xs text-muted">Search and assign students above.</p>
+                    <UserMinus
+                      className="w-12 h-12 mx-auto mb-3 text-muted opacity-30"
+                      strokeWidth={1}
+                    />
+                    <p className="text-tertiary">
+                      No officers assigned to this organization.
+                    </p>
+                    <p className="mt-1 text-xs text-muted">
+                      Search and assign students above.
+                    </p>
                   </div>
                 ) : (
                   <div className="card max-h-64 overflow-y-auto">
@@ -727,13 +965,19 @@ function Organizations() {
                             {officer.student?.email}
                           </p>
                           {officer.student?.course && (
-                            <p className="mt-0.5 text-xs text-muted">{officer.student.course}</p>
+                            <p className="mt-0.5 text-xs text-muted">
+                              {officer.student.course}
+                            </p>
                           )}
                         </div>
 
                         <button
-                          onClick={() => handleRemoveOfficer(officer.student?.id)}
-                          disabled={officerActionLoading || !officer.student?.id}
+                          onClick={() =>
+                            handleRemoveOfficer(officer.student?.id)
+                          }
+                          disabled={
+                            officerActionLoading || !officer.student?.id
+                          }
                           className="btn btn-danger btn-sm flex-shrink-0"
                         >
                           <UserMinus size={14} strokeWidth={2} />
@@ -747,10 +991,7 @@ function Organizations() {
             </div>
 
             <div className="modal-footer">
-              <button
-                onClick={closeOfficerModal}
-                className="btn btn-secondary"
-              >
+              <button onClick={closeOfficerModal} className="btn btn-secondary">
                 Close
               </button>
             </div>

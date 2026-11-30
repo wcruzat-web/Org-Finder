@@ -1,6 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState, useCallback, useRef } from "react";
 import { View } from "react-native";
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useFocusEffect } from "@react-navigation/native";
 import { OrgCard } from "../components/cards";
 import { TabScroll, AppInput } from "../components/ui";
 
@@ -15,9 +15,17 @@ export default function MyOrgsList() {
   const [errorMessage, setErrorMessage] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
 
-  const fetchMyOrganizations = async () => {
+  // track requests to prevent outdated responses from updating the screen
+  const requestRef = useRef(0);
+
+  // fetch organizations joined by the logged-in student
+  const fetchMyOrganizations = async (silent = false) => {
+    const requestId = ++requestRef.current;
+
     try {
-      setLoading(true);
+      // only show initial loading state, not during background refresh
+      if (!silent) setLoading(true);
+
       setErrorMessage("");
 
       // get logged-in student
@@ -54,7 +62,9 @@ export default function MyOrgsList() {
 
       // no active semester means no current memberships
       if (!semester) {
-        setOrganizations([]);
+        if (requestId === requestRef.current) {
+          setOrganizations([]);
+        }
         return;
       }
 
@@ -74,7 +84,9 @@ export default function MyOrgsList() {
 
       // no joined organizations
       if (organizationIds.length === 0) {
-        setOrganizations([]);
+        if (requestId === requestRef.current) {
+          setOrganizations([]);
+        }
         return;
       }
 
@@ -104,12 +116,21 @@ export default function MyOrgsList() {
         };
       });
 
-      setOrganizations(organizationWithCounts);
+      // update organizations only if this is the latest request
+      if (requestId === requestRef.current) {
+        setOrganizations(organizationWithCounts);
+      }
     } catch (error) {
-      console.error("error fetching joined organizations:", error);
-      setErrorMessage("Error fetching your organizations: " + error.message);
+      // ignore errors from outdated requests
+      if (requestId === requestRef.current) {
+        console.error("error fetching joined organizations:", error);
+        setErrorMessage("Error fetching your organizations: " + error.message);
+      }
     } finally {
-      setLoading(false);
+      // only the latest request can change the loading state
+      if (requestId === requestRef.current) {
+        setLoading(false);
+      }
     }
   };
 
@@ -118,9 +139,17 @@ export default function MyOrgsList() {
     org.name?.toLowerCase().includes(searchQuery.trim().toLowerCase()),
   );
 
-  useEffect(() => {
-    fetchMyOrganizations();
-  }, []);
+  // silently refresh organizations whenever the screen gains focus
+  useFocusEffect(
+    useCallback(() => {
+      fetchMyOrganizations(true);
+
+      // invalidate pending requests when leaving the screen
+      return () => {
+        requestRef.current += 1;
+      };
+    }, []),
+  );
 
   return (
     <TabScroll>
@@ -144,6 +173,7 @@ export default function MyOrgsList() {
                   <OrgCard
                     key={org.id}
                     name={org.name}
+                    profile={org.profile_image_url}
                     tags={[org.category, org.subcategory].filter(Boolean)}
                     description={org.description}
                     memberCount={org.memberCount}

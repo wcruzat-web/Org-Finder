@@ -139,21 +139,28 @@ export default function HomeScreen({
   useEffect(() => {
     if (!organization?.id) return;
 
-    const channel = supabase
-      .channel(`organization-announcements-${organization.id}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "announcements",
-        },
-        () => {
-          fetchAnnouncements();
-        },
-      )
-      .subscribe();
+    //* create a unique channel for this effect instance
+    const channelName = `organization-announcements-${organization.id}-${Date.now()}-${Math.random()}`;
 
+    const channel = supabase.channel(channelName);
+
+    //* register the callback before subscribing
+    channel.on(
+      "postgres_changes",
+      {
+        event: "*",
+        schema: "public",
+        table: "announcements",
+        filter: `organization_id=eq.${organization.id}`,
+      },
+      () => {
+        fetchAnnouncements();
+      },
+    );
+
+    channel.subscribe();
+
+    //* remove the channel when the screen changes or unmounts
     return () => {
       supabase.removeChannel(channel);
     };

@@ -1,8 +1,12 @@
+
 import express from "express";
 import authMiddleware from "../middleware/authMiddleware.js";
 import { adminMiddleware } from "../middleware/adminMiddleware.js";
 
-import { getOrganizations } from "../controllers/organizationController.js";
+import {
+  getOrganizations,
+  createOrganization,
+} from "../controllers/organizationController.js";
 
 const router = express.Router();
 
@@ -11,5 +15,8 @@ router.use(authMiddleware, adminMiddleware);
 
 //* get all organizations
 router.get("/", getOrganizations);
+
+//* create an organization
+router.post("/", createOrganization);
 
 export default router;

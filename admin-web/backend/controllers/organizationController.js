@@ -14,6 +14,7 @@ export const getOrganizations = async (req, res) => {
       category,
       description,
       course_eligibility,
+      profile_image_url,
       eligible_courses,
       created_at
     `,
@@ -65,6 +66,7 @@ export const createOrganization = async (req, res) => {
       description,
       course_eligibility,
       eligible_courses,
+      profile_image_url,
     } = req.body;
 
     if (!name || !category) {
@@ -120,6 +122,7 @@ export const createOrganization = async (req, res) => {
         description: description?.trim() || null,
         course_eligibility,
         eligible_courses: selectedCourses,
+        profile_image_url: profile_image_url || null,
       })
       .select()
       .single();
