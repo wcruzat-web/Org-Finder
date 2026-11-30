@@ -13,6 +13,7 @@ export default function ApplicationCard({
   status,
   onPress,
   style,
+  showCancel = true,
 }) {
   return (
     <View style={[card.base, card.default, style]}>
@@ -54,13 +55,15 @@ export default function ApplicationCard({
             Applied: {date}
           </AppText>
         </View>
-        <AppButton
-          title="Cancel Application"
-          size="sm"
-          variant="leave"
-          fullWidth={false}
-          onPress={onPress}
-        />
+        {showCancel && (
+          <AppButton
+            title="Cancel Application"
+            size="sm"
+            variant="leave"
+            fullWidth={false}
+            onPress={onPress}
+          />
+        )}
       </View>
     </View>
   );

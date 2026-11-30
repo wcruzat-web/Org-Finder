@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef, useState, useEffect } from "react";
 import { View, Alert } from "react-native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import Header from "../components/Header";
@@ -41,7 +41,59 @@ export default function OrgView({ route }) {
   const announceRef = useRef(null);
   const [announcementRefreshKey, setAnnouncementRefreshKey] = useState(0);
 
-  const organization = route.params?.organization;
+  const [organization, setOrganization] = useState(
+    route.params?.organization ?? null,
+  );
+  const [loadingOrganization, setLoadingOrganization] = useState(
+    !route.params?.organization,
+  );
+
+  // fetch organization details when only its id is passed
+  useEffect(() => {
+    let isMounted = true;
+
+    const fetchOrganization = async () => {
+      const organizationId =
+        route.params?.organization?.id ?? route.params?.organization_id;
+
+      if (!organizationId) {
+        setOrganization(null);
+        setLoadingOrganization(false);
+        return;
+      }
+
+      if (route.params?.organization) {
+        setOrganization(route.params.organization);
+        setLoadingOrganization(false);
+        return;
+      }
+
+      setLoadingOrganization(true);
+
+      const { data, error } = await supabase
+        .from("organizations")
+        .select("id, name, category, description, profile_image_url")
+        .eq("id", organizationId)
+        .single();
+
+      if (!isMounted) return;
+
+      if (error) {
+        console.error("error fetching organization:", error);
+        setOrganization(null);
+      } else {
+        setOrganization(data);
+      }
+
+      setLoadingOrganization(false);
+    };
+
+    fetchOrganization();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [route.params?.organization, route.params?.organization_id]);
 
   // save a new announcement for the selected organization
   const handleAnnouncementSubmit = async (post) => {
@@ -134,7 +186,13 @@ export default function OrgView({ route }) {
           name="OrgProfile"
           options={{ title: "Organization Profile" }}
         >
-          {(props) => <OrgProfile {...props} organization={organization} />}
+          {(props) => (
+            <OrgProfile
+              {...props}
+              organization={organization}
+              loadingOrganization={loadingOrganization}
+            />
+          )}
         </Tab.Screen>
       </Tab.Navigator>
 
