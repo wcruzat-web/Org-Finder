@@ -41,6 +41,7 @@
 3. Added members pages + member cards
 
 ## Accomplished [11/28] - Cruzat
+
 1. Hooked up the database to pull in each org's name, description, and member list.
 2. Set up the Members and Applicants tabs to display their respective lists.
 3. Got per-organization announcements up and running.
@@ -57,3 +58,20 @@
 2. Application Cards
 3. Buttons for Settings
 4. Edit Profile and Background
+
+## Accomplished [11/30] - Cruzat
+
+1. Fix the member list
+2. Added Cancel Application functionality
+3. Display application status
+4. Added changePassword backend logic
+   how to use
+   1. import
+      ```
+      import { changePassword } from "../../library/services/authService"
+      ```
+   2. call
+      ```
+      await changePassword(currentPassword, newPassword);
+      ```
+5. Organization member LOA hahaha
