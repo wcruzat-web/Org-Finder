@@ -18,7 +18,7 @@ export default function SwitchCard({ name, profile, onPress, style }) {
     >
       <View style={card.switchInfo}>
         <Avatar name={name} image={profile} size="sm" />
-        <AppText variant="body" numberOfLines={1}>
+        <AppText variant="body" numberOfLines={1} style={card.switchText}>
           {name}
         </AppText>
       </View>
