@@ -22,6 +22,7 @@ export default function NotifList() {
             message="For I, For I, For I am the storm..."
             time={time[i] ? time[i] : i + " hrs ago"}
             read={!time[i] && true}
+            onPress={console.log("pinindot")}
           />
         ))}
       </View>

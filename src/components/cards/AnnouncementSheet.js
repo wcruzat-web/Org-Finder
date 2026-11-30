@@ -18,7 +18,7 @@ const AnnouncementSheet = forwardRef(({ onSubmit }, ref) => {
   const sheetRef = useRef(null);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
-  const snapPoints = useMemo(() => ["70%"], []);
+  const snapPoints = useMemo(() => [], []);
 
   useImperativeHandle(ref, () => ({
     open: () => sheetRef.current?.snapToIndex(0),
@@ -37,6 +37,11 @@ const AnnouncementSheet = forwardRef(({ onSubmit }, ref) => {
     sheetRef.current?.close();
   };
 
+  const handleCancel = () => {
+    Keyboard.dismiss();
+    sheetRef.current?.close();
+  };
+
   return (
     <BottomSheet
       ref={sheetRef}
@@ -52,6 +57,9 @@ const AnnouncementSheet = forwardRef(({ onSubmit }, ref) => {
           pressBehavior="close"
         />
       )}
+      handleStyle={sheets.container}
+      backgroundStyle={sheets.container}
+      handleIndicatorStyle={sheets.handle}
       keyboardBehavior="interactive"
       keyboardBlurBehavior="restore"
       android_keyboardInputMode="adjustResize"
@@ -82,7 +90,7 @@ const AnnouncementSheet = forwardRef(({ onSubmit }, ref) => {
             variant="secondary"
             size="sm"
             fullWidth={false}
-            onPress={() => sheetRef.current?.close()}
+            onPress={handleCancel}
           />
           <AppButton
             title="Post"

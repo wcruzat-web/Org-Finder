@@ -21,7 +21,7 @@ const ApplicationSheet = forwardRef(({ onSubmit }, ref) => {
   const sheetRef = useRef(null);
   const [message, setMessage] = useState("");
 
-  const snapPoints = useMemo(() => ["55%"], []);
+  const snapPoints = useMemo(() => [], []);
 
   useImperativeHandle(ref, () => ({
     open: () => sheetRef.current?.snapToIndex(0),
@@ -44,6 +44,11 @@ const ApplicationSheet = forwardRef(({ onSubmit }, ref) => {
     }
   };
 
+  const handleCancel = () => {
+    Keyboard.dismiss();
+    sheetRef.current?.close();
+  };
+
   return (
     <BottomSheet
       ref={sheetRef}
@@ -63,6 +68,9 @@ const ApplicationSheet = forwardRef(({ onSubmit }, ref) => {
           pressBehavior="close"
         />
       )}
+      handleStyle={sheets.container}
+      backgroundStyle={sheets.container}
+      handleIndicatorStyle={sheets.handle}
       keyboardBehavior="interactive"
       keyboardBlurBehavior="restore"
       android_keyboardInputMode="adjustResize"
@@ -75,7 +83,7 @@ const ApplicationSheet = forwardRef(({ onSubmit }, ref) => {
           label="Why would you like to join our organization?"
           value={message}
           onChangeText={setMessage}
-          placeholder="For I..."
+          placeholder="Please state your reason for applying"
           multiline
           textAlignVertical="top"
           inputStyle={{ minHeight: 72 }}
@@ -87,7 +95,7 @@ const ApplicationSheet = forwardRef(({ onSubmit }, ref) => {
             variant="secondary"
             size="sm"
             fullWidth={false}
-            onPress={() => sheetRef.current?.close()}
+            onPress={handleCancel}
           />
 
           <AppButton
