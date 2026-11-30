@@ -3,11 +3,12 @@ import {
   BarChart3,
   Building2,
   Download,
-  FileSpreadsheet,
   FileText,
   RefreshCw,
   Users,
   ClipboardList,
+  Filter,
+  TrendingUp,
 } from "lucide-react";
 import supabase from "../lib/supabase";
 
@@ -188,21 +189,25 @@ function Analytics() {
       label: "Total organizations",
       value: organizations.length,
       icon: Building2,
+      color: "accent",
     },
     {
       label: "Applications",
       value: filteredApplications.length,
       icon: FileText,
+      color: "info",
     },
     {
       label: "Current members",
       value: activeMemberships.length,
       icon: Users,
+      color: "emerald",
     },
     {
-      label: "Organization categories",
+      label: "Org categories",
       value: organizationCategoryData.length,
       icon: ClipboardList,
+      color: "success",
     },
   ];
 
@@ -217,7 +222,7 @@ function Analytics() {
       ...rows.map((row) => row.map(escapeCsv).join(",")),
     ].join("\r\n");
 
-    const blob = new Blob(["\uFEFF" + csv], {
+    const blob = new Blob(["﻿" + csv], {
       type: "text/csv;charset=utf-8;",
     });
 
@@ -337,12 +342,27 @@ function Analytics() {
     1,
   );
 
+  const colorStyles = {
+    accent: { bg: "bg-accent-bg", text: "text-accent", border: "border-accent-border", iconBg: "bg-accent-bg", iconText: "text-accent" },
+    info: { bg: "bg-info-bg", text: "text-info", border: "border-info-border", iconBg: "bg-info-bg", iconText: "text-info" },
+    emerald: { bg: "bg-emerald-bg", text: "text-emerald", border: "border-emerald-border", iconBg: "bg-emerald-bg", iconText: "text-emerald" },
+    success: { bg: "bg-success-bg", text: "text-success", border: "border-success-border", iconBg: "bg-success-bg", iconText: "text-success" },
+    warning: { bg: "bg-warning-bg", text: "text-warning", border: "border-warning-border", iconBg: "bg-warning-bg", iconText: "text-warning" },
+    error: { bg: "bg-error-bg", text: "text-error", border: "border-error-border", iconBg: "bg-error-bg", iconText: "text-error" },
+  };
+
   return (
-    <div className="space-y-6 pb-8 text-white">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+    <div className="space-y-6 pb-8">
+      {/* Page Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-semibold">Analytics & Reports</h2>
-          <p className="mt-1 text-sm text-gray-400">
+          <p className="text-xs font-semibold tracking-widest text-muted uppercase">
+            Analytics
+          </p>
+          <h1 className="font-display font-bold text-3xl text-primary mt-1">
+            Analytics & Reports
+          </h1>
+          <p className="mt-2 text-sm text-tertiary">
             Monitor organization activity, applications, and memberships.
           </p>
         </div>
@@ -351,33 +371,39 @@ function Analytics() {
           <button
             onClick={fetchAnalytics}
             disabled={loading}
-            className="flex items-center gap-2 rounded-lg border border-gray-700 px-4 py-2.5 text-sm text-gray-300 hover:bg-gray-800 disabled:opacity-50"
+            className="btn btn-secondary flex items-center gap-2"
           >
-            <RefreshCw size={16} />
+            <RefreshCw size={16} strokeWidth={2} className={loading ? "animate-spin" : ""} />
             Refresh
           </button>
 
           <button
             onClick={exportAllReports}
             disabled={loading || exporting}
-            className="flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+            className="btn btn-primary flex items-center gap-2"
           >
-            <Download size={16} />
-            Export all reports
+            <Download size={16} strokeWidth={2} />
+            Export All Reports
           </button>
         </div>
       </div>
 
       {error && (
-        <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-400">
-          {error}
+        <div className="card border-error-border bg-error-bg p-4 flex items-start gap-3 animate-slideUp">
+          <svg className="w-5 h-5 text-error flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          </svg>
+          <p className="text-error font-medium">{error}</p>
         </div>
       )}
 
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      {/* Period Selector */}
+      <div className="card p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <p className="text-sm font-medium text-gray-300">Report period</p>
-          <p className="text-xs text-gray-500">
+          <p className="text-xs font-semibold tracking-wide text-muted uppercase">
+            Report Period
+          </p>
+          <p className="mt-1 text-sm text-tertiary">
             {selectedSemester === "all"
               ? "Showing all available semesters"
               : semesters.find((item) => String(item.id) === selectedSemester)
@@ -385,296 +411,391 @@ function Analytics() {
           </p>
         </div>
 
-        <select
-          value={selectedSemester}
-          onChange={(e) => setSelectedSemester(e.target.value)}
-          className="rounded-lg border border-gray-700 bg-gray-900 px-4 py-2.5 text-sm text-white outline-none focus:border-indigo-500"
-        >
-          <option value="all">All Semesters</option>
-          {semesters.map((semester) => (
-            <option key={semester.id} value={semester.id}>
-              {semester.name}
-            </option>
-          ))}
-        </select>
+        <div className="relative flex-1 sm:w-auto">
+          <Filter className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted" strokeWidth={2} />
+          <select
+            value={selectedSemester}
+            onChange={(e) => setSelectedSemester(e.target.value)}
+            className="input pl-10 pr-10 appearance-none"
+            disabled={loading}
+          >
+            <option value="all">All Semesters</option>
+            {semesters.map((semester) => (
+              <option key={semester.id} value={semester.id}>
+                {semester.name}
+              </option>
+            ))}
+          </select>
+          <TrendingUp className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted pointer-events-none" strokeWidth={2} />
+        </div>
       </div>
 
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {statistics.map((stat) => {
+      {/* Key Statistics */}
+      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" aria-label="Key statistics">
+        {statistics.map((stat, index) => {
           const Icon = stat.icon;
+          const colors = colorStyles[stat.color] || colorStyles.accent;
 
           return (
             <div
               key={stat.label}
-              className="rounded-xl border border-gray-800 bg-gray-900 p-5"
+              className={`card card-interactive relative overflow-hidden group ${colors.bg} border ${colors.border} animate-slideUp delay-${index + 1}`}
             >
-              <div className="flex items-center justify-between">
-                <p className="text-sm text-gray-400">{stat.label}</p>
-                <div className="rounded-lg bg-indigo-500/10 p-2 text-indigo-400">
-                  <Icon size={19} />
-                </div>
-              </div>
+              <div className="absolute left-0 top-0 bottom-0 w-1 bg-accent" />
 
-              <p className="mt-3 text-3xl font-bold">
-                {loading ? "—" : stat.value.toLocaleString()}
-              </p>
+              <div className="p-5 relative">
+                <div className="flex items-start justify-between">
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold tracking-wide text-muted uppercase">
+                      {stat.label}
+                    </p>
+                    <div className="mt-3">
+                      <h3 className="font-display font-bold text-3xl text-primary">
+                        {loading ? (
+                          <span className="skeleton h-8 w-24" />
+                        ) : (
+                          stat.value.toLocaleString()
+                        )}
+                      </h3>
+                    </div>
+                  </div>
+
+                  <div className={`flex-shrink-0 w-12 h-12 rounded-xl ${colors.iconBg} flex items-center justify-center`}>
+                    <Icon size={24} className={colors.iconText} strokeWidth={1.5} />
+                  </div>
+                </div>
+
+                <div className="absolute inset-0 bg-gradient-to-r from-transparent via-accent-bg/50 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 rounded-xl" />
+              </div>
             </div>
           );
         })}
       </section>
 
-      <section className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        <div className="rounded-xl border border-gray-800 bg-gray-900 p-5">
-          <div className="mb-5 flex items-center justify-between">
-            <div>
-              <h3 className="font-semibold">Applications by status</h3>
-              <p className="mt-1 text-xs text-gray-500">
-                Application distribution for the selected period
-              </p>
-            </div>
-            <BarChart3 className="text-indigo-400" size={20} />
-          </div>
-
-          {loading ? (
-            <p className="py-8 text-center text-sm text-gray-500">
-              Loading report...
-            </p>
-          ) : applicationStatusData.length === 0 ? (
-            <p className="py-8 text-center text-sm text-gray-500">
-              No application records found.
-            </p>
-          ) : (
-            <div className="space-y-5">
-              {applicationStatusData.map((item) => (
-                <div key={item.status}>
-                  <div className="mb-2 flex justify-between text-sm">
-                    <span className="capitalize text-gray-300">
-                      {item.status.replaceAll("_", " ")}
-                    </span>
-                    <span className="font-semibold">{item.count}</span>
-                  </div>
-
-                  <div className="h-2 overflow-hidden rounded-full bg-gray-800">
-                    <div
-                      className="h-full rounded-full bg-indigo-500"
-                      style={{
-                        width: `${
-                          (item.count /
-                            Math.max(filteredApplications.length, 1)) *
-                          100
-                        }%`,
-                      }}
-                    />
-                  </div>
+      {/* Charts Section */}
+      <section className="grid grid-cols-1 lg:grid-cols-2 gap-4" aria-label="Analytics charts">
+        {/* Applications by Status */}
+        <div className="card card-elevated overflow-hidden">
+          <div className="p-5 border-b border-subtle">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-lg bg-info-bg flex items-center justify-center">
+                  <BarChart3 size={18} className="text-info" strokeWidth={1.5} />
                 </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <div className="rounded-xl border border-gray-800 bg-gray-900 p-5">
-          <div className="mb-5">
-            <h3 className="font-semibold">Organizations by category</h3>
-            <p className="mt-1 text-xs text-gray-500">
-              Distribution of registered organizations
-            </p>
-          </div>
-
-          {loading ? (
-            <p className="py-8 text-center text-sm text-gray-500">
-              Loading report...
-            </p>
-          ) : organizationCategoryData.length === 0 ? (
-            <p className="py-8 text-center text-sm text-gray-500">
-              No organization records found.
-            </p>
-          ) : (
-            <div className="space-y-5">
-              {organizationCategoryData.map((item) => (
-                <div key={item.category}>
-                  <div className="mb-2 flex justify-between text-sm">
-                    <span className="text-gray-300">{item.category}</span>
-                    <span className="font-semibold">{item.count}</span>
-                  </div>
-
-                  <div className="h-2 overflow-hidden rounded-full bg-gray-800">
-                    <div
-                      className="h-full rounded-full bg-emerald-500"
-                      style={{
-                        width: `${
-                          (item.count / Math.max(organizations.length, 1)) * 100
-                        }%`,
-                      }}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </section>
-
-      <section className="rounded-xl border border-gray-800 bg-gray-900 p-5">
-        <div className="mb-5">
-          <h3 className="font-semibold">Semester comparison</h3>
-          <p className="mt-1 text-xs text-gray-500">
-            Application submissions across academic semesters
-          </p>
-        </div>
-
-        {loading ? (
-          <p className="py-8 text-center text-sm text-gray-500">
-            Loading semester data...
-          </p>
-        ) : semesterComparison.length === 0 ? (
-          <p className="py-8 text-center text-sm text-gray-500">
-            No semester records found.
-          </p>
-        ) : (
-          <div className="space-y-5">
-            {semesterComparison.map((item) => (
-              <div key={item.semester}>
-                <div className="mb-2 flex justify-between gap-3 text-sm">
-                  <span className="text-gray-300">{item.semester}</span>
-                  <span className="text-gray-400">
-                    {item.applications} applications
-                  </span>
-                </div>
-
-                <div className="h-3 overflow-hidden rounded-full bg-gray-800">
-                  <div
-                    className="h-full rounded-full bg-indigo-500"
-                    style={{
-                      width: `${
-                        (item.applications / maximumSemesterValue) * 100
-                      }%`,
-                    }}
-                  />
+                <div>
+                  <h3 className="font-semibold text-primary">Applications by Status</h3>
+                  <p className="text-xs text-muted">Distribution for the selected period</p>
                 </div>
               </div>
-            ))}
+            </div>
           </div>
-        )}
-      </section>
 
-      <section className="rounded-xl border border-gray-800 bg-gray-900 p-5">
-        <div className="mb-5">
-          <h3 className="font-semibold">Organization membership report</h3>
-          <p className="mt-1 text-xs text-gray-500">
-            Active memberships for the selected semester
-          </p>
-        </div>
+          <div className="p-5">
+            {loading ? (
+              <div className="flex items-center justify-center py-8">
+                <div className="text-center">
+                  <div className="w-8 h-8 border-2 border-accent border-t-transparent rounded-full animate-spin mx-auto mb-3" />
+                  <p className="text-sm text-muted">Loading report...</p>
+                </div>
+              </div>
+            ) : applicationStatusData.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-8 text-center">
+                <FileText className="w-12 h-12 text-muted opacity-30 mb-3" strokeWidth={1} />
+                <p className="font-medium text-secondary mb-1">No application records</p>
+                <p className="text-sm text-muted">No applications found for the selected period</p>
+              </div>
+            ) : (
+              <div className="space-y-5">
+                {applicationStatusData.map((item) => (
+                  <div key={item.status}>
+                    <div className="mb-2 flex justify-between text-sm">
+                      <span className="capitalize text-secondary">
+                        {item.status.replaceAll("_", " ")}
+                      </span>
+                      <span className="font-semibold text-primary">{item.count}</span>
+                    </div>
 
-        {loading ? (
-          <p className="py-8 text-center text-sm text-gray-500">
-            Loading membership data...
-          </p>
-        ) : organizationMembershipData.length === 0 ? (
-          <p className="py-8 text-center text-sm text-gray-500">
-            No organization records found.
-          </p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[600px] text-left text-sm">
-              <thead className="border-b border-gray-800 text-gray-400">
-                <tr>
-                  <th className="py-3 pr-4 font-medium">Organization</th>
-                  <th className="py-3 pr-4 font-medium">Category</th>
-                  <th className="py-3 pr-4 font-medium">Members</th>
-                  <th className="py-3 font-medium">Distribution</th>
-                </tr>
-              </thead>
-
-              <tbody className="divide-y divide-gray-800">
-                {organizationMembershipData.map((item) => (
-                  <tr key={item.organization}>
-                    <td className="py-4 pr-4 font-medium text-white">
-                      {item.organization}
-                    </td>
-                    <td className="py-4 pr-4 text-gray-400">{item.category}</td>
-                    <td className="py-4 pr-4 font-semibold">
-                      {item.member_count}
-                    </td>
-                    <td className="py-4">
-                      <div className="h-2 overflow-hidden rounded-full bg-gray-800">
-                        <div
-                          className="h-full rounded-full bg-emerald-500"
-                          style={{
-                            width: `${
-                              (item.member_count / maximumOrganizationMembers) *
-                              100
-                            }%`,
-                          }}
-                        />
-                      </div>
-                    </td>
-                  </tr>
+                    <div className="h-2 overflow-hidden rounded-full bg-tertiary relative">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-accent to-accent-muted transition-all duration-700 ease-out"
+                        style={{
+                          width: `${
+                            (item.count /
+                              Math.max(filteredApplications.length, 1)) *
+                            100
+                          }%`,
+                        }}
+                      />
+                    </div>
+                  </div>
                 ))}
-              </tbody>
-            </table>
+              </div>
+            )}
           </div>
-        )}
-      </section>
-
-      <section className="rounded-xl border border-gray-800 bg-gray-900 p-5">
-        <div className="mb-5">
-          <h3 className="font-semibold">Export center</h3>
-          <p className="mt-1 text-xs text-gray-500">
-            Download reports as CSV files for spreadsheet applications.
-          </p>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {[
-            {
-              title: "Organizations",
-              description: "Organization details and categories",
-              action: exportOrganizations,
-            },
-            {
-              title: "Applications",
-              description: "Application records and statuses",
-              action: exportApplications,
-            },
-            {
-              title: "Memberships",
-              description: "Organization membership records",
-              action: exportMemberships,
-            },
-            {
-              title: "Semester comparison",
-              description: "Application and membership summaries",
-              action: exportSemesterComparison,
-            },
-          ].map((report) => (
-            <button
-              key={report.title}
-              onClick={report.action}
-              disabled={loading}
-              className="flex items-start gap-3 rounded-lg border border-gray-800 p-4 text-left hover:border-indigo-500 hover:bg-gray-800/50 disabled:opacity-50"
-            >
-              <FileSpreadsheet
-                size={22}
-                className="shrink-0 text-emerald-400"
-              />
-              <span>
-                <span className="block text-sm font-semibold text-white">
-                  {report.title}
-                </span>
-                <span className="mt-1 block text-xs text-gray-500">
-                  {report.description}
-                </span>
-                <span className="mt-3 flex items-center gap-1 text-xs text-indigo-400">
-                  <Download size={13} />
-                  Download CSV
-                </span>
-              </span>
-            </button>
-          ))}
+        {/* Organizations by Category */}
+        <div className="card card-elevated overflow-hidden">
+          <div className="p-5 border-b border-subtle">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-lg bg-emerald-bg flex items-center justify-center">
+                  <Building2 size={18} className="text-emerald" strokeWidth={1.5} />
+                </div>
+                <div>
+                  <h3 className="font-semibold text-primary">Organizations by Category</h3>
+                  <p className="text-xs text-muted">Distribution of registered organizations</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="p-5">
+            {loading ? (
+              <div className="flex items-center justify-center py-8">
+                <div className="text-center">
+                  <div className="w-8 h-8 border-2 border-accent border-t-transparent rounded-full animate-spin mx-auto mb-3" />
+                  <p className="text-sm text-muted">Loading report...</p>
+                </div>
+              </div>
+            ) : organizationCategoryData.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-8 text-center">
+                <Building2 className="w-12 h-12 text-muted opacity-30 mb-3" strokeWidth={1} />
+                <p className="font-medium text-secondary mb-1">No organization records</p>
+                <p className="text-sm text-muted">No organizations found in the database</p>
+              </div>
+            ) : (
+              <div className="space-y-5">
+                {organizationCategoryData.map((item) => (
+                  <div key={item.category}>
+                    <div className="mb-2 flex justify-between text-sm">
+                      <span className="text-secondary capitalize">{item.category.replaceAll("_", " ")}</span>
+                      <span className="font-semibold text-primary">{item.count}</span>
+                    </div>
+
+                    <div className="h-2 overflow-hidden rounded-full bg-tertiary relative">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-emerald to-emerald/70 transition-all duration-700 ease-out"
+                        style={{
+                          width: `${
+                            (item.count / Math.max(organizations.length, 1)) * 100
+                          }%`,
+                        }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </section>
 
-      <p className="text-xs text-gray-500">
+      {/* Semester Comparison */}
+      <section className="card card-elevated overflow-hidden" aria-label="Semester comparison">
+        <div className="p-5 border-b border-subtle">
+          <div className="flex items-center gap-2">
+            <div className="w-8 h-8 rounded-lg bg-success-bg flex items-center justify-center">
+              <TrendingUp size={18} className="text-success" strokeWidth={1.5} />
+            </div>
+            <div>
+              <h3 className="font-semibold text-primary">Semester Comparison</h3>
+              <p className="text-xs text-muted">Application submissions across academic semesters</p>
+            </div>
+          </div>
+        </div>
+
+        <div className="p-5">
+          {loading ? (
+            <div className="flex items-center justify-center py-8">
+              <div className="text-center">
+                <div className="w-8 h-8 border-2 border-accent border-t-transparent rounded-full animate-spin mx-auto mb-3" />
+                <p className="text-sm text-muted">Loading semester data...</p>
+              </div>
+            </div>
+          ) : semesterComparison.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-8 text-center">
+              <BarChart3 className="w-12 h-12 text-muted opacity-30 mb-3" strokeWidth={1} />
+              <p className="font-medium text-secondary mb-1">No semester records</p>
+              <p className="text-sm text-muted">No semester data available for comparison</p>
+            </div>
+          ) : (
+            <div className="space-y-5">
+              {semesterComparison.map((item) => (
+                <div key={item.semester}>
+                  <div className="mb-2 flex justify-between gap-3 text-sm">
+                    <span className="text-secondary">{item.semester}</span>
+                    <span className="text-tertiary">
+                      {item.applications} applications
+                    </span>
+                  </div>
+
+                  <div className="h-3 overflow-hidden rounded-full bg-tertiary relative">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-accent to-accent-muted transition-all duration-700 ease-out"
+                      style={{
+                        width: `${
+                          (item.applications / maximumSemesterValue) * 100
+                        }%`,
+                      }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Organization Membership Report */}
+      <section className="card card-elevated overflow-hidden" aria-label="Organization membership report">
+        <div className="p-5 border-b border-subtle">
+          <div className="flex items-center gap-2">
+            <div className="w-8 h-8 rounded-lg bg-accent-bg flex items-center justify-center">
+              <Users size={18} className="text-accent" strokeWidth={1.5} />
+            </div>
+            <div>
+              <h3 className="font-semibold text-primary">Organization Membership Report</h3>
+              <p className="text-xs text-muted">Active memberships for the selected semester</p>
+            </div>
+          </div>
+        </div>
+
+        <div className="p-5">
+          {loading ? (
+            <div className="flex items-center justify-center py-8">
+              <div className="text-center">
+                <div className="w-8 h-8 border-2 border-accent border-t-transparent rounded-full animate-spin mx-auto mb-3" />
+                <p className="text-sm text-muted">Loading membership data...</p>
+              </div>
+            </div>
+          ) : organizationMembershipData.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-8 text-center">
+              <Users className="w-12 h-12 text-muted opacity-30 mb-3" strokeWidth={1} />
+              <p className="font-medium text-secondary mb-1">No organization records</p>
+              <p className="text-sm text-muted">No membership data available</p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="table w-full min-w-[600px]">
+                <thead>
+                  <tr>
+                    <th scope="col">Organization</th>
+                    <th scope="col">Category</th>
+                    <th scope="col" className="text-center">Members</th>
+                    <th scope="col">Distribution</th>
+                  </tr>
+                </thead>
+
+                <tbody className="divide-y divide-subtle">
+                  {organizationMembershipData.map((item) => (
+                    <tr key={item.organization} className="hover:bg-tertiary/50 transition-colors">
+                      <td className="font-medium text-primary">{item.organization}</td>
+                      <td className="text-tertiary capitalize">{item.category.replaceAll("_", " ")}</td>
+                      <td className="text-center font-semibold text-primary">
+                        {item.member_count}
+                      </td>
+                      <td>
+                        <div className="h-2 overflow-hidden rounded-full bg-tertiary max-w-xs">
+                          <div
+                            className="h-full rounded-full bg-gradient-to-r from-accent to-accent-muted transition-all duration-700 ease-out"
+                            style={{
+                              width: `${
+                                (item.member_count / maximumOrganizationMembers) *
+                                100
+                              }%`,
+                            }}
+                          />
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Export Center */}
+      <section className="card card-elevated overflow-hidden" aria-label="Export center">
+        <div className="p-5 border-b border-subtle">
+          <div className="flex items-center gap-2">
+            <div className="w-8 h-8 rounded-lg bg-warning-bg flex items-center justify-center">
+              <Download size={18} className="text-warning" strokeWidth={1.5} />
+            </div>
+            <div>
+              <h3 className="font-semibold text-primary">Export Center</h3>
+              <p className="text-xs text-muted">Download reports as CSV files for spreadsheet applications</p>
+            </div>
+          </div>
+        </div>
+
+        <div className="p-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {[
+              {
+                title: "Organizations",
+                description: "Organization details and categories",
+                action: exportOrganizations,
+                icon: Building2,
+                color: "accent",
+              },
+              {
+                title: "Applications",
+                description: "Application records and statuses",
+                action: exportApplications,
+                icon: FileText,
+                color: "info",
+              },
+              {
+                title: "Memberships",
+                description: "Organization membership records",
+                action: exportMemberships,
+                icon: Users,
+                color: "emerald",
+              },
+              {
+                title: "Semester Comparison",
+                description: "Application and membership summaries",
+                action: exportSemesterComparison,
+                icon: TrendingUp,
+                color: "success",
+              },
+            ].map((report) => {
+              const Icon = report.icon;
+              const colors = colorStyles[report.color] || colorStyles.accent;
+
+              return (
+                <button
+                  key={report.title}
+                  onClick={report.action}
+                  disabled={loading}
+                  className={`card card-interactive group p-4 flex items-start gap-3 ${colors.bg} border ${colors.border} transition-all duration-200`}
+                >
+                  <div className={`flex-shrink-0 w-10 h-10 rounded-xl ${colors.iconBg} flex items-center justify-center group-hover:scale-110 transition-transform duration-300`}>
+                    <Icon size={20} className={colors.iconText} strokeWidth={1.8} />
+                  </div>
+                  <div className="min-w-0">
+                    <span className="block font-semibold text-primary group-hover:text-accent transition-colors">
+                      {report.title}
+                    </span>
+                    <span className="mt-1 block text-xs text-tertiary">
+                      {report.description}
+                    </span>
+                    <span className="mt-3 flex items-center gap-1 text-xs text-accent">
+                      <Download size={12} strokeWidth={2} />
+                      Download CSV
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      <p className="text-xs text-muted text-center">
         Current semester: {currentSemester?.name || "No active semester"}. Data
         retrieved from your Supabase database.
       </p>

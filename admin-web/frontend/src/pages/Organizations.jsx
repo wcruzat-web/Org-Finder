@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import {
   getOrganizations,
   createOrganization,
@@ -10,12 +10,20 @@ import {
   removeOrganizationOfficer,
 } from "../services/organizationOfficerService";
 import supabase from "../lib/supabase";
+import {
+  Plus,
+  Search,
+  Filter,
+  X,
+  UserPlus,
+  UserMinus,
+  ChevronDown,
+  Building2,
+  Loader2,
+} from "lucide-react";
 
 const courses = [
-  {
-    label: "BS Agricultural and Biosystems Engineering",
-    value: "BS Agricultural and Biosystems Engineering",
-  },
+  { label: "BS Agricultural and Biosystems Engineering", value: "BS Agricultural and Biosystems Engineering" },
   { label: "BS Architecture", value: "BS Architecture" },
   { label: "BS Civil Engineering", value: "BS Civil Engineering" },
   { label: "BS Computer Engineering", value: "BS Computer Engineering" },
@@ -56,7 +64,7 @@ function Organizations() {
 
   const [form, setForm] = useState(initialForm);
 
-  const fetchOrganizations = async () => {
+  const fetchOrganizations = useCallback(async () => {
     try {
       setLoading(true);
       setError("");
@@ -69,9 +77,9 @@ function Organizations() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  const fetchCategories = async () => {
+  const fetchCategories = useCallback(async () => {
     const { data, error: categoryError } = await supabase
       .from("organizations")
       .select("category");
@@ -86,7 +94,7 @@ function Organizations() {
     ];
 
     setCategories(uniqueCategories);
-  };
+  }, []);
 
   useEffect(() => {
     let isMounted = true;
@@ -301,13 +309,21 @@ function Organizations() {
     return matchesSearch && matchesCategory;
   });
 
+  const formatCategory = (category) => (category || "").replaceAll("_", " ");
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+      {/* Page Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-semibold text-white">Organizations</h2>
-          <p className="mt-1 text-sm text-gray-400">
-            Manage registered organizations.
+          <p className="text-xs font-semibold tracking-widest text-muted uppercase">
+            Data Management
+          </p>
+          <h1 className="font-display font-bold text-3xl text-primary mt-1">
+            Organizations
+          </h1>
+          <p className="mt-2 text-sm text-tertiary">
+            Manage registered student organizations and their officers.
           </p>
         </div>
 
@@ -316,105 +332,129 @@ function Organizations() {
             setError("");
             setShowModal(true);
           }}
-          className="rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-indigo-700"
+          className="btn btn-primary flex items-center gap-2"
         >
-          + Add Organization
+          <Plus size={18} strokeWidth={2} />
+          Add Organization
         </button>
       </div>
 
-      <div className="flex flex-col gap-3 sm:flex-row">
-        <input
-          type="text"
-          placeholder="Search organizations..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="w-full rounded-lg border border-gray-700 bg-gray-900 px-4 py-2.5 text-sm text-white outline-none focus:border-indigo-500"
-        />
+      {/* Search & Filter Bar */}
+      <div className="card p-4 flex flex-col sm:flex-row gap-4">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted" strokeWidth={2} />
+          <input
+            type="text"
+            placeholder="Search organizations..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="input pl-10 pr-4"
+          />
+        </div>
 
-        <select
-          value={categoryFilter}
-          onChange={(e) => setCategoryFilter(e.target.value)}
-          className="rounded-lg border border-gray-700 bg-gray-900 px-4 py-2.5 text-sm text-white outline-none focus:border-indigo-500"
-        >
-          <option value="All">All Categories</option>
-          {categories.map((category) => (
-            <option key={category} value={category}>
-              {category.replaceAll("_", " ")}
-            </option>
-          ))}
-        </select>
+        <div className="relative">
+          <Filter className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted" strokeWidth={2} />
+          <select
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value)}
+            className="input pl-10 pr-10 appearance-none min-w-[180px]"
+          >
+            <option value="All">All Categories</option>
+            {categories.map((category) => (
+              <option key={category} value={category}>
+                {formatCategory(category)}
+              </option>
+            ))}
+          </select>
+          <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted pointer-events-none" strokeWidth={2} />
+        </div>
+
+        <div className="flex items-center gap-2 text-xs text-muted">
+          <span>{filteredOrganizations.length} of {organizations.length} organizations</span>
+        </div>
       </div>
 
       {error && (
-        <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-400">
-          {error}
+        <div className="card border-error-border bg-error-bg p-4 flex items-start gap-3 animate-slideUp">
+          <svg className="w-5 h-5 text-error flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          </svg>
+          <p className="text-error font-medium">{error}</p>
         </div>
       )}
 
-      <div className="overflow-hidden rounded-xl border border-gray-800 bg-gray-900">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-gray-800 bg-gray-950 text-gray-400">
+      {/* Organizations Table */}
+      <div className="card card-elevated overflow-hidden">
+        <div className="table-container">
+          <table className="table" role="grid">
+            <thead>
               <tr>
-                <th className="px-6 py-4 font-medium">Organization</th>
-                <th className="px-6 py-4 font-medium">Category</th>
-                <th className="px-6 py-4 text-center font-medium">
-                  Current Members
-                </th>
-                <th className="px-6 py-4 text-right font-medium">Actions</th>
+                <th scope="col" className="w-[56px] text-center"></th>
+                <th scope="col">Organization</th>
+                <th scope="col">Category</th>
+                <th scope="col" className="text-center">Members</th>
+                <th scope="col" className="w-[120px] text-center">Actions</th>
               </tr>
             </thead>
 
-            <tbody className="divide-y divide-gray-800">
+            <tbody>
               {loading ? (
                 <tr>
-                  <td
-                    colSpan="4"
-                    className="px-6 py-8 text-center text-gray-400"
-                  >
-                    Loading organizations...
+                  <td colSpan="5" className="py-12 text-center">
+                    <div className="flex flex-col items-center gap-3 text-muted">
+                      <Loader2 className="w-8 h-8 animate-spin text-accent" strokeWidth={2} />
+                      <p>Loading organizations...</p>
+                    </div>
                   </td>
                 </tr>
               ) : filteredOrganizations.length === 0 ? (
                 <tr>
-                  <td
-                    colSpan="4"
-                    className="px-6 py-8 text-center text-gray-400"
-                  >
-                    No organizations found.
+                  <td colSpan="5" className="py-12 text-center">
+                    <div className="flex flex-col items-center gap-3 text-muted">
+                      <Building2 className="w-12 h-12 opacity-30" strokeWidth={1} />
+                      <p className="font-medium text-secondary">No organizations found</p>
+                      <p className="text-sm">Try adjusting your search or filters</p>
+                    </div>
                   </td>
                 </tr>
               ) : (
-                filteredOrganizations.map((organization) => (
+                filteredOrganizations.map((organization, index) => (
                   <tr
                     key={organization.id}
-                    className="text-gray-300 hover:bg-gray-800/50"
+                    className="animate-slideUp"
+                    style={{ animationDelay: `${Math.min(index * 30, 300)}ms` }}
                   >
-                    <td className="px-6 py-4">
-                      <p className="font-medium text-white">
-                        {organization.name}
-                      </p>
-                      <p className="mt-1 text-xs text-gray-500">
-                        {organization.description || "No description"}
+                    <td className="w-[56px] text-center">
+                      <div className="w-10 h-10 rounded-xl bg-accent-bg flex items-center justify-center mx-auto">
+                        <Building2 size={18} className="text-accent" strokeWidth={2} />
+                      </div>
+                    </td>
+
+                    <td>
+                      <p className="font-medium text-primary">{organization.name}</p>
+                      <p className="mt-0.5 text-xs text-tertiary truncate max-w-xs">
+                        {organization.description || "No description provided"}
                       </p>
                     </td>
 
-                    <td className="px-6 py-4 capitalize">
-                      {(organization.category || "").replaceAll("_", " ")}
+                    <td className="capitalize">
+                      <span className="badge badge-neutral">{formatCategory(organization.category)}</span>
                     </td>
 
-                    <td className="px-6 py-4 text-center">
-                      <span className="inline-flex min-w-10 items-center justify-center rounded-full bg-indigo-500/10 px-3 py-1 text-sm font-semibold text-indigo-400">
+                    <td className="text-center">
+                      <span className="inline-flex items-center justify-center min-w-[44px] h-7 rounded-full bg-tertiary px-3 text-sm font-semibold text-accent">
                         {organization.member_count ?? 0}
                       </span>
                     </td>
 
-                    <td className="px-6 py-4 text-right">
+                    <td className="w-[120px] text-center">
                       <button
                         onClick={() => openOfficerModal(organization)}
-                        className="rounded-lg bg-indigo-600 px-3 py-2 text-xs font-medium text-white hover:bg-indigo-700"
+                        className="btn btn-secondary btn-sm mx-auto"
+                        aria-label={`Manage officers for ${organization.name}`}
                       >
-                        Manage Officers
+                        <UserPlus size={14} strokeWidth={2} />
+                        <span className="hidden sm:inline">Manage</span>
                       </button>
                     </td>
                   </tr>
@@ -425,85 +465,77 @@ function Organizations() {
         </div>
       </div>
 
+      {/* Add Organization Modal */}
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-          <div className="w-full max-w-lg rounded-xl border border-gray-800 bg-gray-900 p-6">
-            <div className="mb-6 flex items-center justify-between">
-              <h3 className="text-lg font-semibold text-white">
-                Add Organization
-              </h3>
-
+        <div className="modal-backdrop" onClick={() => { setShowModal(false); setForm(initialForm); setError(""); }}>
+          <div className="modal max-w-lg w-full" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3 className="modal-title">Add Organization</h3>
               <button
-                onClick={() => {
-                  setShowModal(false);
-                  setForm(initialForm);
-                  setError("");
-                }}
-                className="text-xl text-gray-400 hover:text-white"
+                onClick={() => { setShowModal(false); setForm(initialForm); setError(""); }}
+                className="modal-close"
+                aria-label="Close modal"
               >
-                &times;
+                <X size={20} strokeWidth={2} />
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <label className="mb-2 block text-sm text-gray-300">
-                  Organization Name
-                </label>
+            <form onSubmit={handleSubmit} className="modal-body space-y-4" id="org-form">
+              <div className="form-group">
+                <label htmlFor="org-name" className="label">Organization Name</label>
                 <input
+                  id="org-name"
                   type="text"
                   name="name"
                   value={form.name}
                   onChange={handleChange}
                   required
-                  className="w-full rounded-lg border border-gray-700 bg-gray-950 px-4 py-2.5 text-sm text-white outline-none focus:border-indigo-500"
+                  className="input input-lg"
                   placeholder="Enter organization name"
+                  autoFocus
                 />
               </div>
 
-              <div>
-                <label className="mb-2 block text-sm text-gray-300">
-                  Category
-                </label>
+              <div className="form-group">
+                <label htmlFor="org-category" className="label">Category</label>
                 <select
+                  id="org-category"
                   name="category"
                   value={form.category}
                   onChange={handleChange}
                   required
-                  className="w-full rounded-lg border border-gray-700 bg-gray-950 px-4 py-2.5 text-sm text-white outline-none focus:border-indigo-500"
+                  className="input input-lg"
                 >
                   <option value="">Select category</option>
                   {categories.map((category) => (
                     <option key={category} value={category}>
-                      {category.replaceAll("_", " ")}
+                      {formatCategory(category)}
                     </option>
                   ))}
                 </select>
               </div>
 
-              <div>
-                <label className="mb-2 block text-sm text-gray-300">
-                  Description
-                </label>
+              <div className="form-group">
+                <label htmlFor="org-description" className="label">Description</label>
                 <textarea
+                  id="org-description"
                   name="description"
                   value={form.description}
                   onChange={handleChange}
                   rows="3"
-                  className="w-full rounded-lg border border-gray-700 bg-gray-950 px-4 py-2.5 text-sm text-white outline-none focus:border-indigo-500"
+                  className="input resize-none"
                   placeholder="Enter organization description"
                 />
               </div>
 
-              <div>
-                <label className="mb-2 block text-sm text-gray-300">
-                  Course Eligibility
-                </label>
+              <div className="form-group">
+                <label htmlFor="org-eligibility" className="label">Course Eligibility</label>
                 <select
+                  id="org-eligibility"
                   name="course_eligibility"
                   value={form.course_eligibility}
                   onChange={handleEligibilityChange}
-                  className="w-full rounded-lg border border-gray-700 bg-gray-950 px-4 py-2.5 text-sm text-white outline-none focus:border-indigo-500"
+                  className="input input-lg"
                 >
                   <option value="all">All Courses</option>
                   <option value="specific">Specific Courses</option>
@@ -511,16 +543,15 @@ function Organizations() {
               </div>
 
               {form.course_eligibility === "specific" && (
-                <div>
-                  <label className="mb-2 block text-sm text-gray-300">
-                    Eligible Programs
-                  </label>
+                <div className="form-group">
+                  <label htmlFor="org-courses" className="label">Eligible Programs</label>
                   <select
+                    id="org-courses"
                     multiple
                     value={form.eligible_courses}
                     onChange={handleCourseSelection}
                     required
-                    className="h-48 w-full rounded-lg border border-gray-700 bg-gray-950 px-4 py-2.5 text-sm text-white outline-none focus:border-indigo-500"
+                    className="input h-48"
                   >
                     {courses.map((course) => (
                       <option key={course.value} value={course.value}>
@@ -528,179 +559,197 @@ function Organizations() {
                       </option>
                     ))}
                   </select>
-                  <p className="mt-2 text-xs text-gray-500">
-                    Hold Ctrl (Windows) or Command (Mac) to select multiple
-                    programs.
+                  <p className="mt-2 text-xs text-muted">
+                    Hold Ctrl (Windows) or Command (Mac) to select multiple programs.
                   </p>
                 </div>
               )}
-
-              <div className="flex justify-end gap-3 pt-3">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowModal(false);
-                    setForm(initialForm);
-                    setError("");
-                  }}
-                  className="rounded-lg border border-gray-700 px-4 py-2 text-sm text-gray-300 hover:bg-gray-800"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="rounded-lg bg-indigo-600 px-5 py-2 text-sm font-medium text-white hover:bg-indigo-700"
-                >
-                  Save Organization
-                </button>
-              </div>
             </form>
+
+            <div className="modal-footer">
+              <button
+                type="button"
+                onClick={() => { setShowModal(false); setForm(initialForm); setError(""); }}
+                className="btn btn-secondary"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                form="org-form"
+                className="btn btn-primary"
+              >
+                Save Organization
+              </button>
+            </div>
           </div>
         </div>
       )}
 
+      {/* Manage Officers Modal */}
       {showOfficerModal && selectedOrganization && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-          <div className="w-full max-w-2xl rounded-xl border border-gray-800 bg-gray-900 p-6">
-            <div className="mb-6 flex items-center justify-between">
+        <div className="modal-backdrop" onClick={closeOfficerModal}>
+          <div className="modal max-w-2xl w-full max-h-[90vh]" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
               <div>
-                <h3 className="text-lg font-semibold text-white">
-                  Manage Officers
-                </h3>
-                <p className="mt-1 text-sm text-gray-400">
-                  {selectedOrganization.name}
-                </p>
+                <h3 className="modal-title">Manage Officers</h3>
+                <p className="mt-0.5 text-sm text-tertiary">{selectedOrganization.name}</p>
               </div>
-
               <button
                 onClick={closeOfficerModal}
-                className="text-xl text-gray-400 hover:text-white"
+                className="modal-close"
+                aria-label="Close modal"
               >
-                &times;
+                <X size={20} strokeWidth={2} />
               </button>
             </div>
 
-            {officerError && (
-              <div className="mb-4 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-400">
-                {officerError}
-              </div>
-            )}
-
-            <div className="mb-6">
-              <label className="mb-2 block text-sm text-gray-300">
-                Search Student Accounts
-              </label>
-
-              <input
-                type="text"
-                value={studentSearch}
-                onChange={handleStudentSearch}
-                placeholder="Search by student name or email..."
-                className="w-full rounded-lg border border-gray-700 bg-gray-950 px-4 py-2.5 text-sm text-white outline-none focus:border-indigo-500"
-              />
-
-              {studentSearchLoading && (
-                <p className="mt-2 text-xs text-gray-400">
-                  Searching students...
-                </p>
+            <div className="modal-body space-y-6">
+              {officerError && (
+                <div className="card border-error-border bg-error-bg p-3 flex items-start gap-3">
+                  <svg className="w-5 h-5 text-error flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                  </svg>
+                  <p className="text-error text-sm">{officerError}</p>
+                </div>
               )}
 
-              {studentResults.length > 0 && (
-                <div className="mt-2 max-h-48 overflow-y-auto rounded-lg border border-gray-700">
-                  {studentResults.map((student) => {
-                    const isAssigned =
-                      officers.some(
-                        (officer) => officer.student?.id === student.id,
-                      ) || student.alreadyAssigned;
+              {/* Search Students */}
+              <div>
+                <label htmlFor="student-search" className="label">Search Student Accounts</label>
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted" strokeWidth={2} />
+                  <input
+                    id="student-search"
+                    type="text"
+                    value={studentSearch}
+                    onChange={handleStudentSearch}
+                    placeholder="Search by student name or email..."
+                    className="input pl-10"
+                  />
+                </div>
 
-                    return (
+                {studentSearchLoading && (
+                  <p className="mt-2 text-xs text-muted flex items-center gap-1.5">
+                    <Loader2 className="w-3 h-3 animate-spin" strokeWidth={2} />
+                    Searching students...
+                  </p>
+                )}
+
+                {studentResults.length > 0 && (
+                  <div className="mt-2 max-h-48 overflow-y-auto card p-1">
+                    {studentResults.map((student) => {
+                      const isAssigned =
+                        officers.some(
+                          (officer) => officer.student?.id === student.id,
+                        ) || student.alreadyAssigned;
+
+                      return (
+                        <div
+                          key={student.id}
+                          className="flex items-center justify-between gap-3 px-3 py-2 hover:bg-tertiary rounded-lg transition-colors"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <p className="text-sm font-medium text-primary truncate">
+                              {student.full_name}
+                            </p>
+                            <p className="text-xs text-tertiary truncate">
+                              {student.email}
+                              {student.course ? ` • ${student.course}` : ""}
+                            </p>
+                          </div>
+
+                          <button
+                            onClick={() => handleAssignOfficer(student.id)}
+                            disabled={officerActionLoading || isAssigned}
+                            className={`btn btn-sm flex-shrink-0 ${
+                              isAssigned ? "btn-secondary" : "btn-primary"
+                            }`}
+                          >
+                            {isAssigned ? (
+                              <>
+                                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                                </svg>
+                                Assigned
+                              </>
+                            ) : (
+                              <>
+                                <UserPlus size={14} strokeWidth={2} />
+                                Assign
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {!studentSearchLoading &&
+                  studentSearch.trim().length >= 2 &&
+                  studentResults.length === 0 && (
+                    <p className="mt-2 text-xs text-muted text-center py-4">
+                      No matching students found.
+                    </p>
+                  )}
+              </div>
+
+              {/* Current Officers */}
+              <div>
+                <div className="flex items-center justify-between mb-3">
+                  <h4 className="font-semibold text-primary">Assigned Officers ({officers.length})</h4>
+                </div>
+
+                {officerLoading ? (
+                  <div className="flex items-center justify-center py-8 text-muted">
+                    <Loader2 className="w-6 h-6 animate-spin mr-2 text-accent" strokeWidth={2} />
+                    Loading officers...
+                  </div>
+                ) : officers.length === 0 ? (
+                  <div className="card p-8 text-center">
+                    <UserMinus className="w-12 h-12 mx-auto mb-3 text-muted opacity-30" strokeWidth={1} />
+                    <p className="text-tertiary">No officers assigned to this organization.</p>
+                    <p className="mt-1 text-xs text-muted">Search and assign students above.</p>
+                  </div>
+                ) : (
+                  <div className="card max-h-64 overflow-y-auto">
+                    {officers.map((officer) => (
                       <div
-                        key={student.id}
-                        className="flex items-center justify-between gap-3 border-b border-gray-800 p-3 last:border-b-0"
+                        key={officer.membership_id}
+                        className="flex items-center justify-between gap-3 px-4 py-3 border-b border-subtle last:border-b-0 hover:bg-tertiary/50 transition-colors"
                       >
-                        <div>
-                          <p className="text-sm font-medium text-white">
-                            {student.full_name}
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-medium text-primary truncate">
+                            {officer.student?.full_name || "Unknown Student"}
                           </p>
-                          <p className="text-xs text-gray-400">
-                            {student.email}
-                            {student.course ? ` • ${student.course}` : ""}
+                          <p className="text-xs text-tertiary truncate">
+                            {officer.student?.email}
                           </p>
+                          {officer.student?.course && (
+                            <p className="mt-0.5 text-xs text-muted">{officer.student.course}</p>
+                          )}
                         </div>
 
                         <button
-                          onClick={() => handleAssignOfficer(student.id)}
-                          disabled={officerActionLoading || isAssigned}
-                          className="rounded-lg bg-indigo-600 px-3 py-2 text-xs font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+                          onClick={() => handleRemoveOfficer(officer.student?.id)}
+                          disabled={officerActionLoading || !officer.student?.id}
+                          className="btn btn-danger btn-sm flex-shrink-0"
                         >
-                          {isAssigned ? "Assigned" : "Assign"}
+                          <UserMinus size={14} strokeWidth={2} />
+                          <span className="hidden sm:inline">Remove</span>
                         </button>
                       </div>
-                    );
-                  })}
-                </div>
-              )}
-
-              {!studentSearchLoading &&
-                studentSearch.trim().length >= 2 &&
-                studentResults.length === 0 && (
-                  <p className="mt-2 text-xs text-gray-500">
-                    No matching students found.
-                  </p>
+                    ))}
+                  </div>
                 )}
+              </div>
             </div>
 
-            <div>
-              <h4 className="mb-3 text-sm font-semibold text-white">
-                Assigned Officers ({officers.length})
-              </h4>
-
-              {officerLoading ? (
-                <p className="py-6 text-center text-sm text-gray-400">
-                  Loading officers...
-                </p>
-              ) : officers.length === 0 ? (
-                <p className="rounded-lg border border-gray-800 p-5 text-center text-sm text-gray-400">
-                  No officers assigned to this organization.
-                </p>
-              ) : (
-                <div className="max-h-64 overflow-y-auto rounded-lg border border-gray-800">
-                  {officers.map((officer) => (
-                    <div
-                      key={officer.membership_id}
-                      className="flex items-center justify-between gap-3 border-b border-gray-800 p-3 last:border-b-0"
-                    >
-                      <div>
-                        <p className="text-sm font-medium text-white">
-                          {officer.student?.full_name || "Unknown Student"}
-                        </p>
-                        <p className="text-xs text-gray-400">
-                          {officer.student?.email}
-                        </p>
-                        {officer.student?.course && (
-                          <p className="mt-1 text-xs text-gray-500">
-                            {officer.student.course}
-                          </p>
-                        )}
-                      </div>
-
-                      <button
-                        onClick={() => handleRemoveOfficer(officer.student?.id)}
-                        disabled={officerActionLoading || !officer.student?.id}
-                        className="rounded-lg border border-red-500/30 px-3 py-2 text-xs text-red-400 hover:bg-red-500/10 disabled:opacity-50"
-                      >
-                        Remove
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <div className="mt-6 flex justify-end">
+            <div className="modal-footer">
               <button
                 onClick={closeOfficerModal}
-                className="rounded-lg border border-gray-700 px-4 py-2 text-sm text-gray-300 hover:bg-gray-800"
+                className="btn btn-secondary"
               >
                 Close
               </button>
