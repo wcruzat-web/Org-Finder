@@ -39,3 +39,14 @@
 1. Added Announcement Sheets for posting announcements
 2. Custom modal for alerts
 3. Added members pages + member cards
+
+## Accomplished [11/28] - Cruzat
+1. Hooked up the database to pull in each org's name, description, and member list.
+2. Set up the Members and Applicants tabs to display their respective lists.
+3. Got per-organization announcements up and running.
+4. Added notifications for both students and orgs.
+5. Org Officers can now accept new applicants.
+6. Removal of announcement by admin
+7. Removed the vacancies, both in database and admin interface
+8. Implementation of inactive account rule for organization, added to admin dashboard
+<!-- I NEED: applicants card for specific tab -->
