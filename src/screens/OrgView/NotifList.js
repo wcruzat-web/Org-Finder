@@ -1,9 +1,8 @@
-
 import { useCallback, useEffect, useState } from "react";
-import { View, TouchableOpacity, ActivityIndicator, Alert } from "react-native";
+import { View, TouchableOpacity, ActivityIndicator } from "react-native";
 import { NotificationCard } from "../../components/cards";
 import { layout } from "../../styles/style";
-import { AppText, TabScroll } from "../../components/ui";
+import { AppText, TabScroll, AppModal } from "../../components/ui";
 import { spacing } from "../../styles/theme-dark";
 import supabase from "../../../library/supabase";
 
@@ -31,6 +30,27 @@ export default function NotifList() {
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
+
+  const [modal, setModal] = useState({
+    visible: false,
+    title: "",
+    message: "",
+  });
+
+  const showModal = (title, message) => {
+    setModal({
+      visible: true,
+      title,
+      message,
+    });
+  };
+
+  const closeModal = () => {
+    setModal((prev) => ({
+      ...prev,
+      visible: false,
+    }));
+  };
 
   // fetch notifications for the logged-in organization
   const fetchNotifications = useCallback(async () => {
@@ -60,7 +80,7 @@ export default function NotifList() {
       setNotifications(data ?? []);
     } catch (error) {
       console.error("error fetching organization notifications:", error);
-      Alert.alert("Error", "Unable to load notifications.");
+      showModal("Error", "Unable to load notifications.");
     } finally {
       setLoading(false);
     }
@@ -99,60 +119,72 @@ export default function NotifList() {
       );
     } catch (error) {
       console.error("error marking notifications as read:", error);
-      Alert.alert("Error", "Unable to mark notifications as read.");
+      showModal("Error", "Unable to mark notifications as read.");
     } finally {
       setUpdating(false);
     }
   };
 
   return (
-    <TabScroll useNavPadding={false}>
-      <View style={[layout.content, { paddingTop: spacing["2xl"] }]}>
-        <TouchableOpacity
-          onPress={handleMarkAllAsRead}
-          disabled={updating}
-        >
-          <AppText variant="link" align="right">
-            {updating ? "Updating..." : "Mark all as read"}
-          </AppText>
-        </TouchableOpacity>
+    <>
+      <TabScroll useNavPadding={false}>
+        <View style={[layout.content, { paddingTop: spacing["2xl"] }]}>
+          <TouchableOpacity
+            onPress={handleMarkAllAsRead}
+            disabled={updating}
+          >
+            <AppText variant="link" align="right">
+              {updating ? "Updating..." : "Mark all as read"}
+            </AppText>
+          </TouchableOpacity>
 
-        {loading ? (
-          <ActivityIndicator />
-        ) : notifications.length > 0 ? (
-          notifications.map((item) => {
-            if (item.type === "announcement_removed") {
+          {loading ? (
+            <ActivityIndicator />
+          ) : notifications.length > 0 ? (
+            notifications.map((item) => {
+              if (item.type === "announcement_removed") {
+                return (
+                  <NotificationCard
+                    key={item.id}
+                    name="Announcement Removed"
+                    message={`Your announcement "${item.announcement_title}" was removed by an administrator. Reason: ${item.removal_reason}`}
+                    time={formatTime(item.sent_at)}
+                    read={!!item.read_at}
+                  />
+                );
+              }
+
+              const applicantName =
+                item.application?.student?.full_name ?? "A student";
+
               return (
                 <NotificationCard
                   key={item.id}
-                  name="Announcement Removed"
-                  message={`Your announcement "${item.announcement_title}" was removed by an administrator. Reason: ${item.removal_reason}`}
+                  name="Membership Application"
+                  message={`${applicantName} sent an application form to your organization.`}
                   time={formatTime(item.sent_at)}
                   read={!!item.read_at}
+                  onPress={() => console.log("napipindot naman")}
                 />
               );
-            }
+            })
+          ) : (
+            <AppText variant="caption" tone="disabled">
+              No notifications yet.
+            </AppText>
+          )}
+        </View>
+      </TabScroll>
 
-            const applicantName =
-              item.application?.student?.full_name ?? "A student";
-
-            return (
-              <NotificationCard
-                key={item.id}
-                name="Membership Application"
-                message={`${applicantName} sent an application form to your organization.`}
-                time={formatTime(item.sent_at)}
-                read={!!item.read_at}
-                onPress={console.log("napipindot naman")}
-              />
-            );
-          })
-        ) : (
-          <AppText variant="caption" tone="disabled">
-            No notifications yet.
-          </AppText>
-        )}
-      </View>
-    </TabScroll>
+      <AppModal
+        visible={modal.visible}
+        title={modal.title}
+        message={modal.message}
+        type="alert"
+        confirmText="OK"
+        onConfirm={closeModal}
+        onClose={closeModal}
+      />
+    </>
   );
 }

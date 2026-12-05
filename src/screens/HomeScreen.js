@@ -43,7 +43,7 @@ export default function HomeScreen() {
   const [browseOrganizations, setBrowseOrganizations] = useState([]);
 
   // para sa ai huhu
-  const [loading, setLoading] = React.useState(false);
+  const [loading, setLoading] = React.useState(true);
   const [recommendations, setRecommendations] = useState([]);
   const [recommendationError, setRecommendationError] = useState(null);
 
@@ -212,7 +212,9 @@ export default function HomeScreen() {
 
       // update browse organizations only if this is the latest request
       if (requestId === browseRequestRef.current) {
-        setBrowseOrganizations(organizationWithCounts.slice(0, randomCount));
+        setBrowseOrganizations(
+          organizationWithCounts.slice(0, randomCount),
+        );
       }
     } catch (error) {
       if (requestId === browseRequestRef.current) {
@@ -259,7 +261,7 @@ export default function HomeScreen() {
       <View style={layout.content}>
         <AppText variant="heading">Recommended for you</AppText>
 
-        {Array.isArray(recommendations) && recommendations.length > 0 ? (
+        {loading || Array.isArray(recommendations) && recommendations.length > 0 ? (
           <CardStack
             loading={loading}
             renderSkeleton={({ fill }) => <CardSkeleton fill={fill} />}
@@ -303,7 +305,7 @@ export default function HomeScreen() {
             memberCount={org.memberCount}
             onPress={() => navigation.navigate("OrgDetail", { org })}
           />
-        ))} 
+        ))}
       </View>
     </ParallaxHeaderScrollView>
   );

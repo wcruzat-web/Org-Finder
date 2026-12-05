@@ -1,5 +1,6 @@
+
 import { useRef, useState, useEffect } from "react";
-import { View, Image, Alert, ActivityIndicator } from "react-native";
+import { View, Image, ActivityIndicator } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import * as FileSystem from "expo-file-system/legacy";
 import {
@@ -206,10 +207,7 @@ export default function OrgProfile({ organization, loadingOrganization }) {
         await ImagePicker.requestMediaLibraryPermissionsAsync();
 
       if (!permission.granted) {
-        Alert.alert(
-          "Permission Required",
-          "Please allow gallery access to select an image.",
-        );
+        showModal("Permission Required", "Please allow gallery access to select an image.");
         return;
       }
 
@@ -226,7 +224,7 @@ export default function OrgProfile({ organization, loadingOrganization }) {
       }
     } catch (error) {
       console.error("Image picker error:", error);
-      Alert.alert("Error", "Unable to select image.");
+      showModal("Error", "Unable to select image.");
     }
   };
 
@@ -237,7 +235,7 @@ export default function OrgProfile({ organization, loadingOrganization }) {
         await ImagePicker.requestMediaLibraryPermissionsAsync();
 
       if (!permission.granted) {
-        Alert.alert(
+        showModal(
           "Permission Required",
           "Please allow gallery access to select an image.",
         );
@@ -257,7 +255,7 @@ export default function OrgProfile({ organization, loadingOrganization }) {
       }
     } catch (error) {
       console.error("Image picker error:", error);
-      Alert.alert("Error", "Unable to select background image.");
+      showModal("Error", "Unable to select background image.");
     }
   };
 

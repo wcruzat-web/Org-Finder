@@ -1,9 +1,10 @@
 import { useRef, useState, useEffect } from "react";
-import { View, Alert } from "react-native";
+import { View } from "react-native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import Header from "../components/Header";
 import BottomNav from "../components/BottomNav";
 import { AnnouncementSheet } from "../components/cards";
+import { AppModal } from "../components/ui";
 import theme from "../styles/theme-dark";
 import { useNavigation } from "@react-navigation/native";
 import { HomeIcon, MemberIcon, ProfileIcon } from "../../assets/icons/NavIcons";
@@ -40,6 +41,17 @@ export default function OrgView({ route }) {
   const navigation = useNavigation();
   const announceRef = useRef(null);
   const [announcementRefreshKey, setAnnouncementRefreshKey] = useState(0);
+  const [modal, setModal] = useState({
+    visible: false,
+    title: "",
+    message: "",
+    type: "alert",
+  });
+
+  const showModal = (title, message) =>
+    setModal({ visible: true, title, message, type: "alert" });
+  const closeModal = () =>
+    setModal((current) => ({ ...current, visible: false }));
 
   const [organization, setOrganization] = useState(
     route.params?.organization ?? null,
@@ -99,7 +111,7 @@ export default function OrgView({ route }) {
   const handleAnnouncementSubmit = async (post) => {
     try {
       if (!organization?.id) {
-        Alert.alert("Error", "No organization selected.");
+        showModal("Error", "No organization selected.");
         return false;
       }
 
@@ -109,7 +121,7 @@ export default function OrgView({ route }) {
       } = await supabase.auth.getUser();
 
       if (userError || !user) {
-        Alert.alert("Error", "Unable to identify the logged-in user.");
+        showModal("Error", "Unable to identify the logged-in user.");
         return false;
       }
 
@@ -121,7 +133,7 @@ export default function OrgView({ route }) {
 
       if (accountError || !account) {
         console.error("error fetching author account:", accountError);
-        Alert.alert("Error", "Unable to identify the announcement author.");
+        showModal("Error", "Unable to identify the announcement author.");
         return false;
       }
 
@@ -136,17 +148,17 @@ export default function OrgView({ route }) {
 
       if (insertError) {
         console.error("error posting announcement:", insertError);
-        Alert.alert("Error", "Unable to post announcement.");
+        showModal("Error", "Unable to post announcement.");
         return false;
       }
 
       setAnnouncementRefreshKey((current) => current + 1);
-      Alert.alert("Success", "Announcement posted successfully.");
+      showModal("Success", "Announcement posted successfully.");
 
       return true;
     } catch (error) {
       console.error("unexpected announcement error:", error);
-      Alert.alert("Error", "Something went wrong while posting.");
+      showModal("Error", "Something went wrong while posting.");
       return false;
     }
   };
@@ -199,6 +211,16 @@ export default function OrgView({ route }) {
       <AnnouncementSheet
         ref={announceRef}
         onSubmit={handleAnnouncementSubmit}
+      />
+
+      <AppModal
+        visible={modal.visible}
+        title={modal.title}
+        message={modal.message}
+        type={modal.type}
+        confirmText="OK"
+        onConfirm={closeModal}
+        onClose={closeModal}
       />
     </View>
   );

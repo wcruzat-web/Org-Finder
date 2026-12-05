@@ -79,7 +79,9 @@ export default function MyOrgsList() {
       if (membershipError) throw membershipError;
 
       const organizationIds = [
-        ...new Set(memberships.map((membership) => membership.organization_id)),
+        ...new Set(
+          memberships.map((membership) => membership.organization_id),
+        ),
       ];
 
       // no joined organizations
@@ -124,7 +126,9 @@ export default function MyOrgsList() {
       // ignore errors from outdated requests
       if (requestId === requestRef.current) {
         console.error("error fetching joined organizations:", error);
-        setErrorMessage("Error fetching your organizations: " + error.message);
+        setErrorMessage(
+          "Error fetching your organizations: " + error.message,
+        );
       }
     } finally {
       // only the latest request can change the loading state
