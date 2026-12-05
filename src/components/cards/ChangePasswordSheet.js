@@ -5,7 +5,7 @@ import {
   useState,
   useImperativeHandle,
 } from "react";
-import { View, Keyboard } from "react-native";
+import { View, Keyboard, TextInput, Platform } from "react-native";
 
 import BottomSheet, {
   BottomSheetView,

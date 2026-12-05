@@ -130,13 +130,16 @@ export const logoutUser = async () => {
   return true;
 };
 
-//? change password
-export const changePassword = async (currentPassword, newPassword) => {
+
+export const changePassword = async ({
+  currentPassword,
+  newPassword,
+}) => {
   if (!currentPassword || !newPassword) {
     throw new Error("Current password and new password are required.");
   }
 
-  // get the currently authenticated user
+  //* get the currently authenticated user
   const {
     data: { user },
     error: userError,
@@ -144,11 +147,11 @@ export const changePassword = async (currentPassword, newPassword) => {
 
   if (userError) throw new Error(userError.message);
 
-  if (!user || !user.email) {
+  if (!user?.email) {
     throw new Error("No authenticated user found.");
   }
 
-  // verify the current password
+  //* verify the current password
   const { error: verifyError } = await supabase.auth.signInWithPassword({
     email: user.email,
     password: currentPassword,
@@ -158,7 +161,7 @@ export const changePassword = async (currentPassword, newPassword) => {
     throw new Error("Your current password is incorrect.");
   }
 
-  // update the authenticated user's password
+  //* update the authenticated user's password
   const { data, error: updateError } = await supabase.auth.updateUser({
     password: newPassword,
   });
