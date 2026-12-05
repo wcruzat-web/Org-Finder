@@ -1,8 +1,15 @@
+
 import { useState, useEffect, useCallback, useRef } from "react";
-import { View, ActivityIndicator, Alert } from "react-native";
+import { View, ActivityIndicator } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { OrgCard, ApplicationCard } from "../components/cards";
-import { TabScroll, AppInput, SegmentedTabs, AppText } from "../components/ui";
+import {
+  TabScroll,
+  AppInput,
+  SegmentedTabs,
+  AppText,
+  AppModal,
+} from "../components/ui";
 
 import { layout } from "../styles/style.js";
 
@@ -23,9 +30,40 @@ export default function OrgList() {
   const [filter, setFilter] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
 
+  const [modal, setModal] = useState({
+    visible: false,
+    title: "",
+    message: "",
+    children: null,
+    type: "alert",
+    confirmText: "OK",
+    cancelText: "Cancel",
+    onConfirm: null,
+  });
+
   const studentRef = useRef(null);
   const requestRef = useRef(0);
   const mountedRef = useRef(true);
+
+  const showModal = (title, message, options = {}) => {
+    setModal({
+      visible: true,
+      title,
+      message,
+      children: options.children ?? null,
+      type: options.type || "alert",
+      confirmText: options.confirmText || "OK",
+      cancelText: options.cancelText || "Cancel",
+      onConfirm: options.onConfirm || null,
+    });
+  };
+
+  const closeModal = () => {
+    setModal((prev) => ({
+      ...prev,
+      visible: false,
+    }));
+  };
 
   const fetchOrganizations = useCallback(async (course) => {
     const { data: orgData, error: orgError } = await supabase
@@ -184,26 +222,26 @@ export default function OrgList() {
     };
   }, [getStudentAccount, fetchOrganizations, fetchApplications]);
 
-  // refresh the selected tab when the student switches tabs
+  // Refresh the selected tab when the student switches tabs.
   useEffect(() => {
     if (loading || !studentRef.current) return;
 
     refreshCurrentTab();
   }, [filter, loading, refreshCurrentTab]);
 
-  // search organizations by name
+  // Search organizations by name.
   const filteredOrganizations = organizations.filter((org) =>
     org.name?.toLowerCase().includes(searchQuery.trim().toLowerCase()),
   );
 
-  // search applications by organization name
+  // Search applications by organization name.
   const filteredApplications = applications.filter((application) =>
     application.organization_name
       ?.toLowerCase()
       .includes(searchQuery.trim().toLowerCase()),
   );
 
-  // cancel application
+  // Cancel application.
   const cancelApplication = async (applicationId) => {
     try {
       const studentId = studentRef.current?.id;
@@ -227,100 +265,124 @@ export default function OrgList() {
         );
       }
 
-      // invalidate pending refresh requests
+      // Invalidate pending refresh requests.
       requestRef.current += 1;
 
       setApplications((prev) =>
         prev.filter((application) => application.id !== applicationId),
       );
 
-      Alert.alert("Success", "Application cancelled successfully.");
+      showModal(
+        "Success",
+        "Application cancelled successfully.",
+      );
     } catch (error) {
       console.error("Error cancelling application:", error);
 
-      Alert.alert("Cancellation Failed", error.message);
+      showModal("Cancellation Failed", error.message);
     }
   };
 
   const confirmCancelApplication = (application) => {
-    Alert.alert(
+    showModal(
       "Cancel Application",
       `Are you sure you want to cancel your application to ${application.organization_name}?`,
-      [
-        {
-          text: "Keep Application",
-          style: "cancel",
-        },
-        {
-          text: "Cancel Application",
-          style: "destructive",
-          onPress: () => cancelApplication(application.id),
-        },
-      ],
+      {
+        type: "confirmCancel",
+        confirmText: "Cancel Application",
+        cancelText: "Keep Application",
+        onConfirm: () => cancelApplication(application.id),
+      },
     );
   };
 
   return (
-    <TabScroll>
-      <View style={layout.content}>
-        <AppInput
-          variant="search"
-          value={searchQuery}
-          onChangeText={setSearchQuery}
-          onFilterPress={() => {}}
-        />
+    <>
+      <TabScroll>
+        <View style={layout.content}>
+          <AppInput
+            variant="search"
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            onFilterPress={() => {}}
+          />
 
-        <SegmentedTabs tabs={FILTERS} activeKey={filter} onChange={setFilter} />
-      </View>
+          <SegmentedTabs
+            tabs={FILTERS}
+            activeKey={filter}
+            onChange={setFilter}
+          />
+        </View>
 
-      <View style={layout.content}>
-        {loading ? (
-          <ActivityIndicator />
-        ) : errorMessage && !organizations.length && !applications.length ? (
-          <AppText variant="caption" tone="disabled">
-            {errorMessage}
-          </AppText>
-        ) : filter === "all" ? (
-          filteredOrganizations.length > 0 ? (
-            filteredOrganizations.map((org) => (
-              <OrgCard
-                key={org.id}
-                name={org.name}
-                tags={[org.category, org.subcategory].filter(Boolean)}
-                description={org.description}
-                memberCount={org.memberCount}
-                onPress={() => navigation.navigate("OrgDetail", { org })}
-              />
-            ))
-          ) : (
+        <View style={layout.content}>
+          {loading ? (
+            <ActivityIndicator />
+          ) : errorMessage && !organizations.length && !applications.length ? (
             <AppText variant="caption" tone="disabled">
-              No Organizations found.
+              {errorMessage}
             </AppText>
-          )
-        ) : filter === "applications" ? (
-          filteredApplications.length > 0 ? (
-            filteredApplications.map((application) => (
-              <ApplicationCard
-                key={application.id}
-                name={application.organization_name}
-                tags={[application.category].filter(Boolean)}
-                status={application.status}
-                date={new Date(application.submitted_at).toLocaleDateString()}
-                onPress={
-                  application.status !== "rejected"
-                    ? () => confirmCancelApplication(application)
-                    : undefined
-                }
-                showCancel={application.status !== "rejected"}
-              />
-            ))
-          ) : (
-            <AppText variant="caption" tone="disabled">
-              No Applications found.
-            </AppText>
-          )
-        ) : null}
-      </View>
-    </TabScroll>
+          ) : filter === "all" ? (
+            filteredOrganizations.length > 0 ? (
+              filteredOrganizations.map((org) => (
+                <OrgCard
+                  key={org.id}
+                  name={org.name}
+                  tags={[org.category, org.subcategory].filter(Boolean)}
+                  description={org.description}
+                  memberCount={org.memberCount}
+                  onPress={() => navigation.navigate("OrgDetail", { org })}
+                />
+              ))
+            ) : (
+              <AppText variant="caption" tone="disabled">
+                No Organizations found.
+              </AppText>
+            )
+          ) : filter === "applications" ? (
+            filteredApplications.length > 0 ? (
+              filteredApplications.map((application) => (
+                <ApplicationCard
+                  key={application.id}
+                  name={application.organization_name}
+                  tags={[application.category].filter(Boolean)}
+                  status={application.status}
+                  date={new Date(
+                    application.submitted_at,
+                  ).toLocaleDateString()}
+                  onPress={
+                    application.status !== "rejected"
+                      ? () => confirmCancelApplication(application)
+                      : undefined
+                  }
+                  showCancel={application.status !== "rejected"}
+                />
+              ))
+            ) : (
+              <AppText variant="caption" tone="disabled">
+                No Applications found.
+              </AppText>
+            )
+          ) : null}
+        </View>
+      </TabScroll>
+
+      <AppModal
+        visible={modal.visible}
+        title={modal.title}
+        message={modal.message}
+        type={modal.type}
+        confirmText={modal.confirmText}
+        cancelText={modal.cancelText}
+        onConfirm={() => {
+          const callback = modal.onConfirm;
+          closeModal();
+          callback?.();
+        }}
+        onCancel={closeModal}
+        onClose={closeModal}
+      >
+        {modal.children}
+      </AppModal>
+    </>
   );
 }

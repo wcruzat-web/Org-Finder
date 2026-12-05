@@ -1,9 +1,14 @@
-
 import { useState, useEffect } from "react";
-import { View, ActivityIndicator, Alert } from "react-native";
+import { View, ActivityIndicator } from "react-native";
 import { useRoute } from "@react-navigation/native";
 
-import { TabScroll, AppInput, SegmentedTabs, AppText } from "../components/ui";
+import {
+  TabScroll,
+  AppInput,
+  SegmentedTabs,
+  AppText,
+  AppModal,
+} from "../components/ui";
 import { MemberCard } from "../components/cards";
 import { layout } from "../styles/style";
 
@@ -25,6 +30,36 @@ export default function ViewMembers() {
   const [studentId, setStudentId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
+
+  const [modal, setModal] = useState({
+    visible: false,
+    title: "",
+    message: "",
+    type: "alert",
+    confirmText: "OK",
+    cancelText: "Cancel",
+    onConfirm: null,
+  });
+
+  const showModal = (title, message, options = {}) => {
+    setModal({
+      visible: true,
+      title,
+      message,
+      type: options.type || "alert",
+      confirmText: options.confirmText || "OK",
+      cancelText: options.cancelText || "Cancel",
+      onConfirm: options.onConfirm || null,
+    });
+  };
+
+  const closeModal = () => {
+    setModal((prev) => ({
+      ...prev,
+      visible: false,
+      onConfirm: null,
+    }));
+  };
 
   // fetch logged-in student's account id
   const fetchStudentId = async () => {
@@ -95,49 +130,47 @@ export default function ViewMembers() {
 
   // leave organization
   const leaveOrganization = (memberId) => {
-    Alert.alert(
+    showModal(
       "Leave Organization",
       "Are you sure you want to leave this organization?",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Leave",
-          style: "destructive",
-          onPress: async () => {
-            try {
-              if (!studentId) {
-                throw new Error("Student account not found.");
-              }
-
-              const { data, error } = await supabase
-                .from("organization_members")
-                .update({ left_at: new Date().toISOString() })
-                .eq("id", memberId)
-                .eq("student_id", studentId)
-                .eq("organization_id", organizationId)
-                .is("left_at", null)
-                .select("id");
-
-              if (error) throw error;
-
-              if (!data || data.length === 0) {
-                throw new Error(
-                  "Membership was not updated. Check your permissions or membership record."
-                );
-              }
-
-              setMembers((prev) =>
-                prev.filter((member) => member.id !== memberId)
-              );
-
-              Alert.alert("Success", "You have left the organization.");
-            } catch (error) {
-              console.error("Error leaving organization:", error);
-              Alert.alert("Error", error.message);
+      {
+        type: "confirmCancel",
+        confirmText: "Leave",
+        cancelText: "Cancel",
+        onConfirm: async () => {
+          try {
+            if (!studentId) {
+              throw new Error("Student account not found.");
             }
-          },
+
+            const { data, error } = await supabase
+              .from("organization_members")
+              .update({ left_at: new Date().toISOString() })
+              .eq("id", memberId)
+              .eq("student_id", studentId)
+              .eq("organization_id", organizationId)
+              .is("left_at", null)
+              .select("id");
+
+            if (error) throw error;
+
+            if (!data || data.length === 0) {
+              throw new Error(
+                "Membership was not updated. Check your permissions or membership record."
+              );
+            }
+
+            setMembers((prev) =>
+              prev.filter((member) => member.id !== memberId)
+            );
+
+            showModal("Success", "You have left the organization.");
+          } catch (error) {
+            console.error("Error leaving organization:", error);
+            showModal("Error", error.message);
+          }
         },
-      ]
+      }
     );
   };
 
@@ -157,46 +190,64 @@ export default function ViewMembers() {
   });
 
   return (
-    <TabScroll>
-      <View style={layout.content}>
-        <AppInput
-          variant="search"
-          value={searchQuery}
-          onChangeText={setSearchQuery}
-          onFilterPress={() => {}}
-        />
+    <>
+      <TabScroll>
+        <View style={layout.content}>
+          <AppInput
+            variant="search"
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            onFilterPress={() => {}}
+          />
 
-        <SegmentedTabs
-          tabs={FILTERS}
-          activeKey={filter}
-          onChange={setFilter}
-        />
-      </View>
+          <SegmentedTabs
+            tabs={FILTERS}
+            activeKey={filter}
+            onChange={setFilter}
+          />
+        </View>
 
-      <View style={layout.content}>
-        {loading ? (
-          <ActivityIndicator />
-        ) : errorMessage ? (
-          <AppText variant="caption" tone="disabled">
-            {errorMessage}
-          </AppText>
-        ) : filteredMembers.length > 0 ? (
-          filteredMembers.map((member) => (
-            <MemberCard
-              key={member.id}
-              name={member.name}
-              course={member.course}
-              isOfficer={member.isOfficer}
-              isSelf={member.isSelf}
-              onLeave={() => leaveOrganization(member.id)}
-            />
-          ))
-        ) : (
-          <AppText variant="caption" tone="disabled">
-            No {filter === "members" ? "members" : "officers"} found.
-          </AppText>
-        )}
-      </View>
-    </TabScroll>
+        <View style={layout.content}>
+          {loading ? (
+            <ActivityIndicator />
+          ) : errorMessage ? (
+            <AppText variant="caption" tone="disabled">
+              {errorMessage}
+            </AppText>
+          ) : filteredMembers.length > 0 ? (
+            filteredMembers.map((member) => (
+              <MemberCard
+                key={member.id}
+                name={member.name}
+                course={member.course}
+                isOfficer={member.isOfficer}
+                isSelf={member.isSelf}
+                onLeave={() => leaveOrganization(member.id)}
+              />
+            ))
+          ) : (
+            <AppText variant="caption" tone="disabled">
+              No {filter === "members" ? "members" : "officers"} found.
+            </AppText>
+          )}
+        </View>
+      </TabScroll>
+
+      <AppModal
+        visible={modal.visible}
+        title={modal.title}
+        message={modal.message}
+        type={modal.type}
+        confirmText={modal.confirmText}
+        cancelText={modal.cancelText}
+        onConfirm={() => {
+          const callback = modal.onConfirm;
+          closeModal();
+          callback?.();
+        }}
+        onCancel={closeModal}
+        onClose={closeModal}
+      />
+    </>
   );
 }

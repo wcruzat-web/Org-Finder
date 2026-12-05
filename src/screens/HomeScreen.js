@@ -44,7 +44,7 @@ export default function HomeScreen() {
   const [browseOrganizations, setBrowseOrganizations] = useState([]);
 
   // para sa ai huhu
-  const [loading, setLoading] = React.useState(false);
+  const [loading, setLoading] = React.useState(true);
   const [recommendations, setRecommendations] = useState([]);
   const [recommendationError, setRecommendationError] = useState(null);
 
@@ -262,7 +262,7 @@ export default function HomeScreen() {
       <View style={layout.content}>
         <AppText variant="heading">Recommended for you</AppText>
 
-        {Array.isArray(recommendations) && recommendations.length > 0 ? (
+        {loading || Array.isArray(recommendations) && recommendations.length > 0 ? (
           <CardStack
             loading={loading}
             renderSkeleton={({ fill }) => <CardSkeleton fill={fill} />}

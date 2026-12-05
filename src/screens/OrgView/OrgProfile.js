@@ -1,5 +1,6 @@
+
 import { useRef, useState, useEffect } from "react";
-import { View, Image, Alert, ActivityIndicator } from "react-native";
+import { View, Image, ActivityIndicator } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import * as FileSystem from "expo-file-system/legacy";
 import {
@@ -26,13 +27,9 @@ export default function OrgProfile({ organization, loadingOrganization }) {
   const navigation = useNavigation();
 
   const previewImageRef = useRef(null);
-  const previewBannerRef = useRef(null);
 
   const [selectedImage, setSelectedImage] = useState(null);
   const [previewImage, setPreviewImage] = useState(null);
-
-  const [selectedBanner, setSelectedBanner] = useState(null);
-  const [previewBanner, setPreviewBanner] = useState(null);
 
   const [uploadingImage, setUploadingImage] = useState(false);
 
@@ -206,10 +203,7 @@ export default function OrgProfile({ organization, loadingOrganization }) {
         await ImagePicker.requestMediaLibraryPermissionsAsync();
 
       if (!permission.granted) {
-        Alert.alert(
-          "Permission Required",
-          "Please allow gallery access to select an image.",
-        );
+        showModal("Permission Required", "Please allow gallery access to select an image.");
         return;
       }
 
@@ -226,38 +220,7 @@ export default function OrgProfile({ organization, loadingOrganization }) {
       }
     } catch (error) {
       console.error("Image picker error:", error);
-      Alert.alert("Error", "Unable to select image.");
-    }
-  };
-
-  // background image picker
-  const pickBanner = async () => {
-    try {
-      const permission =
-        await ImagePicker.requestMediaLibraryPermissionsAsync();
-
-      if (!permission.granted) {
-        Alert.alert(
-          "Permission Required",
-          "Please allow gallery access to select an image.",
-        );
-        return;
-      }
-
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ["images"],
-        allowsEditing: true,
-        aspect: [16, 9],
-        quality: 0.8,
-      });
-
-      if (!result.canceled) {
-        previewBannerRef.current = result.assets[0];
-        setPreviewBanner(result.assets[0]);
-      }
-    } catch (error) {
-      console.error("Image picker error:", error);
-      Alert.alert("Error", "Unable to select background image.");
+      showModal("Error", "Unable to select image.");
     }
   };
 
@@ -312,25 +275,6 @@ export default function OrgProfile({ organization, loadingOrganization }) {
     });
   };
 
-  // open the background editor
-  const editBackground = () => {
-    previewBannerRef.current = selectedBanner;
-    setPreviewBanner(selectedBanner);
-
-    setModal({
-      visible: true,
-      title: "Change Background",
-      message: "",
-      children: null,
-      type: "confirmCancel",
-      confirmText: "Confirm",
-      cancelText: "Cancel",
-      onConfirm: () => {
-        setSelectedBanner(previewBannerRef.current);
-      },
-    });
-  };
-
   // log out the authenticated user
   const handleLogout = async () => {
     try {
@@ -358,9 +302,7 @@ export default function OrgProfile({ organization, loadingOrganization }) {
         {/* banner */}
         <View style={layout.banner}>
           <Image
-            source={
-              selectedBanner ? { uri: selectedBanner.uri } : DefaultBanner
-            }
+            source={DefaultBanner}
             style={{ width: "100%", height: "100%" }}
             resizeMode="cover"
           />
@@ -403,8 +345,6 @@ export default function OrgProfile({ organization, loadingOrganization }) {
               <AppText variant="bodySmall">Edit Info</AppText>
 
               <ActionCard title="Edit Profile Picture" onPress={editProfile} />
-
-              <ActionCard title="Edit Background" onPress={editBackground} />
             </View>
 
             <View style={[card.base, card.default, layout.stackInside]}>
@@ -486,38 +426,6 @@ export default function OrgProfile({ organization, loadingOrganization }) {
             <AppText variant="caption">
               Your organization profile picture will be uploaded to ImageKit and
               saved when you confirm.
-            </AppText>
-          </View>
-        ) : modal.title === "Change Background" ? (
-          <View
-            style={{
-              alignItems: "center",
-              gap: 16,
-              width: "100%",
-            }}
-          >
-            <Image
-              source={
-                previewBanner ? { uri: previewBanner.uri } : DefaultBanner
-              }
-              style={{
-                width: "100%",
-                height: 160,
-                borderRadius: 12,
-              }}
-              resizeMode="cover"
-            />
-
-            <ActionCard
-              title={previewBanner ? "Change Image" : "Upload Image"}
-              icon={<PlusIcon />}
-              variant="filled"
-              showChevron={false}
-              onPress={pickBanner}
-            />
-
-            <AppText variant="caption">
-              Image preview only. Nothing will be uploaded or saved.
             </AppText>
           </View>
         ) : (

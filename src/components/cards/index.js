@@ -7,4 +7,5 @@ export { default as ActionCard } from "./ActionCard";
 export { default as MemberCard } from "./MemberCard";
 export { default as ApplicationSheet } from "./ApplicationSheet";
 export { default as AnnouncementSheet } from "./AnnouncementSheet";
+export { default as ChangePasswordSheet } from "./ChangePasswordSheet";
 export { default as CardSkeleton } from "./CardSkeleton";
