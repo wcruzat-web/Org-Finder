@@ -1,0 +1,31 @@
+{
+  "expo": {
+    "name": "OrgFinder",
+    "slug": "OrgFinder",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "scheme": "orgfinder",
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#FFFFFF"
+      },
+      "package": "com.orgfinder.app"
+    },
+    "web": {
+      "favicon": "./assets/app-icon.jpg"
+    },
+    "plugins": [
+      "expo-web-browser",
+      "expo-splash-screen"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "7c8a3c43-4105-471f-bda4-ec6e5aedabf6"
+      }
+    }
+  }
+}
