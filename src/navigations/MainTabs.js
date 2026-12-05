@@ -52,12 +52,15 @@ export default function MainTabs() {
     try {
       const result = await changePassword(currentPassword, newPassword);
 
+      console.log(newPassword);
       setSuccessMessage(
         result.message || "Your password has been changed successfully.",
       );
       setSuccessModalVisible(true);
       return result;
     } catch (error) {
+      console.log(error);
+      console.log(currentPassword + " " + newPassword);
       throw error;
     }
   };
