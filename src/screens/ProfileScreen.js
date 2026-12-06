@@ -1,4 +1,3 @@
-
 import { useState, useEffect, useRef } from "react";
 import { View, Image, ActivityIndicator } from "react-native";
 import * as ImagePicker from "expo-image-picker";
@@ -17,10 +16,7 @@ import {
 import { layout, card } from "../styles/style";
 import DefaultBanner from "../../assets/banner-placeholder.png";
 import { logoutUser } from "../../library/services/authService";
-import {
-  SwitchCard,
-  ActionCard,
-} from "../components/cards";
+import { SwitchCard, ActionCard } from "../components/cards";
 import { ImageIcon } from "lucide-react-native";
 import PlusIcon from "../../assets/icons/PlusIcon";
 
@@ -219,7 +215,10 @@ export default function ProfileScreen({ changePasswordRef }) {
         await ImagePicker.requestMediaLibraryPermissionsAsync();
 
       if (!permission.granted) {
-        showModal("Permission Required", "Please allow gallery access to select an image.");
+        showModal(
+          "Permission Required",
+          "Please allow gallery access to select an image.",
+        );
         return;
       }
 
@@ -387,24 +386,28 @@ export default function ProfileScreen({ changePasswordRef }) {
         .from("organization_members")
         .select(
           `
-          id,
-          student_id,
-          organization_id,
-          semester_id,
-          role,
-          left_at,
-          organizations!organization_members_organization_id_fkey (
-            id,
-            name,
-            category,
-            description
-          )
-        `,
+    id,
+    student_id,
+    organization_id,
+    semester_id,
+    role,
+    left_at,
+    organizations!organization_members_organization_id_fkey (
+      id,
+      name,
+      category,
+      description,
+      profile_image_url
+    )
+  `,
         )
         .eq("student_id", account.id)
         .eq("semester_id", semesterId)
         .eq("role", "officer")
         .is("left_at", null);
+
+      console.log("membership error:", membershipError);
+      console.log("membership data:", JSON.stringify(memberships, null, 2));
 
       if (membershipError) throw membershipError;
 
@@ -540,6 +543,7 @@ export default function ProfileScreen({ changePasswordRef }) {
                     <SwitchCard
                       key={org.id}
                       name={org.name}
+                      profile={org.profile_image_url}
                       onPress={() =>
                         navigation.navigate("OrgView", {
                           organization: org,

@@ -1,4 +1,3 @@
-
 import { useRef, useState, useEffect } from "react";
 import { View, Image, ActivityIndicator } from "react-native";
 import * as ImagePicker from "expo-image-picker";
@@ -29,6 +28,9 @@ export default function OrgProfile({ organization, loadingOrganization }) {
   const previewImageRef = useRef(null);
   const previewBannerRef = useRef(null);
 
+  const [organizationProfileImage, setOrganizationProfileImage] =
+    useState(null);
+
   const [selectedImage, setSelectedImage] = useState(null);
   const [previewImage, setPreviewImage] = useState(null);
 
@@ -54,6 +56,23 @@ export default function OrgProfile({ organization, loadingOrganization }) {
 
     setSelectedImage(imageUrl ? { uri: imageUrl } : null);
   }, [organization?.profile_image_url]);
+
+  useEffect(() => {
+    const testFetch = async () => {
+      const { data, error } = await supabase
+        .from("organizations")
+        .select("id, name, profile_image_url")
+        .eq("id", organization?.id)
+        .maybeSingle();
+
+      console.log("Organization fetch data:", data);
+      console.log("Organization fetch error:", error);
+    };
+
+    if (organization?.id) {
+      testFetch();
+    }
+  }, [organization?.id]);
 
   const showModal = (title, message, options = {}) => {
     setModal({
@@ -195,7 +214,10 @@ export default function OrgProfile({ organization, loadingOrganization }) {
     if (updateError) throw updateError;
 
     // immediately update the displayed profile image
-    setSelectedImage({ uri: updatedOrganization.profile_image_url });
+    const imageUrl = updatedOrganization.profile_image_url;
+
+    setSelectedImage({ uri: imageUrl });
+    setOrganizationProfileImage(imageUrl);
 
     return updatedOrganization.profile_image_url;
   };
@@ -207,7 +229,10 @@ export default function OrgProfile({ organization, loadingOrganization }) {
         await ImagePicker.requestMediaLibraryPermissionsAsync();
 
       if (!permission.granted) {
-        showModal("Permission Required", "Please allow gallery access to select an image.");
+        showModal(
+          "Permission Required",
+          "Please allow gallery access to select an image.",
+        );
         return;
       }
 

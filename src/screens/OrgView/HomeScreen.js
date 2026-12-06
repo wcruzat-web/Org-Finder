@@ -22,6 +22,9 @@ export default function HomeScreen({
   const [loadingAnnouncements, setLoadingAnnouncements] = useState(false);
   const [announcementError, setAnnouncementError] = useState(null);
   const [memberCount, setMemberCount] = useState(0);
+  const [organizationProfileImage, setOrganizationProfileImage] = useState(
+    organization?.profile_image_url || null,
+  );
 
   const fetchMemberCount = async () => {
     if (!organization?.id) {
@@ -46,6 +49,44 @@ export default function HomeScreen({
   useEffect(() => {
     fetchMemberCount();
   }, [organization?.id]);
+
+  // fetch the selected organization's profile image
+  useEffect(() => {
+    let isMounted = true;
+
+    const fetchOrganizationProfileImage = async () => {
+      if (!organization?.id) {
+        setOrganizationProfileImage(null);
+        return;
+      }
+
+      // use the image already available in the organization object
+      if (organization.profile_image_url) {
+        setOrganizationProfileImage(organization.profile_image_url);
+      }
+
+      const { data, error } = await supabase
+        .from("organizations")
+        .select("profile_image_url")
+        .eq("id", organization.id)
+        .maybeSingle();
+
+      if (error) {
+        console.error("error fetching organization profile image:", error);
+        return;
+      }
+
+      if (isMounted) {
+        setOrganizationProfileImage(data?.profile_image_url || null);
+      }
+    };
+
+    fetchOrganizationProfileImage();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [organization?.id, organization?.profile_image_url]);
 
   // format announcement dates into readable relative time
   const formatAnnouncementTime = (date) => {
@@ -182,7 +223,7 @@ export default function HomeScreen({
           <View style={layout.profileSection}>
             <Avatar
               name={organization?.name || null}
-              image={null}
+              image={organizationProfileImage}
               size="profile"
             />
           </View>

@@ -164,6 +164,7 @@ export const changePassword = async ({
   //* update the authenticated user's password
   const { data, error: updateError } = await supabase.auth.updateUser({
     password: newPassword,
+    current_password: currentPassword,
   });
 
   if (updateError) throw new Error(updateError.message);
