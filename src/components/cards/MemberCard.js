@@ -28,6 +28,7 @@ export default function MemberCard({
   name,
   course,
   image,
+  role,
   isOfficer = false,
   isSelf = false,
   response,
@@ -72,7 +73,12 @@ export default function MemberCard({
       </View>
 
       {isSelf ? (
-        <View style={[layout.buttonContainer, {width: "40%", alignSelf: "flex-end"}]}>
+        <View
+          style={[
+            layout.buttonContainer,
+            { width: "40%", alignSelf: "flex-end" },
+          ]}
+        >
           <AppButton
             title="Leave Organization"
             variant="leave"

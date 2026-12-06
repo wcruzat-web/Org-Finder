@@ -1,4 +1,3 @@
-
 import { useState, useEffect, useCallback, useRef } from "react";
 import { View, ActivityIndicator } from "react-native";
 import { useNavigation } from "@react-navigation/native";
@@ -272,10 +271,7 @@ export default function OrgList() {
         prev.filter((application) => application.id !== applicationId),
       );
 
-      showModal(
-        "Success",
-        "Application cancelled successfully.",
-      );
+      showModal("Success", "Application cancelled successfully.");
     } catch (error) {
       console.error("Error cancelling application:", error);
 
@@ -347,15 +343,13 @@ export default function OrgList() {
                   name={application.organization_name}
                   tags={[application.category].filter(Boolean)}
                   status={application.status}
-                  date={new Date(
-                    application.submitted_at,
-                  ).toLocaleDateString()}
+                  date={new Date(application.submitted_at).toLocaleDateString()}
                   onPress={
-                    application.status !== "rejected"
+                    application.status === "pending"
                       ? () => confirmCancelApplication(application)
                       : undefined
                   }
-                  showCancel={application.status !== "rejected"}
+                  showCancel={application.status === "pending"}
                 />
               ))
             ) : (

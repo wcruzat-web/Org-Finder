@@ -58,6 +58,7 @@ export default function MemberList({ organization }) {
             .select(
               `
               id,
+              role,
               student:accounts!organization_members_student_id_fkey (
                 id,
                 full_name,
@@ -238,6 +239,7 @@ export default function MemberList({ organization }) {
                 name={item.student.full_name}
                 course={item.student.course}
                 image={item.student.profile_image_url}
+                isOfficer={item.role === "officer"}
               />
             ))
           ) : (
