@@ -19,13 +19,15 @@ import { logoutUser } from "../../library/services/authService";
 import { SwitchCard, ActionCard } from "../components/cards";
 import { ImageIcon } from "lucide-react-native";
 import PlusIcon from "../../assets/icons/PlusIcon";
+import ChangePasswordSheet from "../components/cards/ChangePasswordSheet";
 
 const BACKEND_URL = "https://org-finder-backend.onrender.com";
 
 // polling interval: one second
 const POLLING_INTERVAL = 1000;
 
-export default function ProfileScreen({ changePasswordRef }) {
+export default function ProfileScreen() {
+  const changePasswordRef = useRef(null);
   const [profile, setProfile] = useState({
     full_name: "",
     course: "",
@@ -70,6 +72,12 @@ export default function ProfileScreen({ changePasswordRef }) {
       cancelText: options.cancelText || "Cancel",
       onConfirm: options.onConfirm || null,
     });
+  };
+
+  const handleChangePassword = async (credentials) => {
+    await changePassword(credentials);
+
+    showModal("Success", "Your password has been changed successfully.");
   };
 
   const closeModal = () => {
@@ -657,6 +665,10 @@ export default function ProfileScreen({ changePasswordRef }) {
           modal.children
         )}
       </AppModal>
+      <ChangePasswordSheet
+        ref={changePasswordRef}
+        onSubmit={handleChangePassword}
+      />
     </>
   );
 }

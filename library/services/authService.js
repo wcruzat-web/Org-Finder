@@ -1,4 +1,3 @@
-
 import supabase from "../supabase.js";
 
 //* validation ng email
@@ -130,16 +129,21 @@ export const logoutUser = async () => {
   return true;
 };
 
-
-export const changePassword = async ({
-  currentPassword,
-  newPassword,
-}) => {
+export const changePassword = async ({ currentPassword, newPassword }) => {
   if (!currentPassword || !newPassword) {
     throw new Error("Current password and new password are required.");
   }
 
-  //* get the currently authenticated user
+  if (newPassword.length < 8) {
+    throw new Error("Your new password must be at least 8 characters.");
+  }
+
+  if (currentPassword === newPassword) {
+    throw new Error(
+      "Your new password must be different from your current password.",
+    );
+  }
+
   const {
     data: { user },
     error: userError,
@@ -151,7 +155,7 @@ export const changePassword = async ({
     throw new Error("No authenticated user found.");
   }
 
-  //* verify the current password
+  // verify the current password
   const { error: verifyError } = await supabase.auth.signInWithPassword({
     email: user.email,
     password: currentPassword,
@@ -161,13 +165,17 @@ export const changePassword = async ({
     throw new Error("Your current password is incorrect.");
   }
 
-  //* update the authenticated user's password
+  // update the authenticated user's password
   const { data, error: updateError } = await supabase.auth.updateUser({
     password: newPassword,
     current_password: currentPassword,
   });
 
-  if (updateError) throw new Error(updateError.message);
+  if (updateError) {
+    throw new Error(updateError.message);
+  }
+
+  console.log(newPassword)
 
   return {
     success: true,

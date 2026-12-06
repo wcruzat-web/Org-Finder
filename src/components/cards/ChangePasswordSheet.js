@@ -1,3 +1,4 @@
+
 import {
   forwardRef,
   useMemo,
@@ -5,7 +6,7 @@ import {
   useState,
   useImperativeHandle,
 } from "react";
-import { View, Keyboard, TextInput, Platform } from "react-native";
+import { View, Keyboard } from "react-native";
 
 import BottomSheet, {
   BottomSheetView,
@@ -24,9 +25,10 @@ const ChangePasswordSheet = forwardRef(({ onSubmit }, ref) => {
   const [confirmPassword, setConfirmPassword] = useState("");
 
   const [confirmPasswordError, setConfirmPasswordError] = useState("");
+  const [submitError, setSubmitError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const snapPoints = useMemo(() => [], []);
+  const snapPoints = useMemo(() => ["60%"], []);
 
   useImperativeHandle(ref, () => ({
     open: () => sheetRef.current?.snapToIndex(0),
@@ -40,38 +42,55 @@ const ChangePasswordSheet = forwardRef(({ onSubmit }, ref) => {
     setCurrentPassword("");
     setNewPassword("");
     setConfirmPassword("");
+    setConfirmPasswordError("");
+    setSubmitError("");
   };
 
-  const validateConfirmPassword = (value) => {
+  const validateConfirmPassword = (value, password = newPassword) => {
     if (!value) {
       setConfirmPasswordError("");
-      return;
+      return false;
     }
 
-    if (value !== newPassword) {
+    if (value !== password) {
       setConfirmPasswordError("Passwords do not match.");
-    } else {
-      setConfirmPasswordError("");
+      return false;
     }
+
+    setConfirmPasswordError("");
+    return true;
   };
 
   const handleSubmit = async () => {
-    if (!currentPassword || !newPassword || !confirmPassword) {
-      return;
-    }
+    setSubmitError("");
 
-    if (newPassword !== confirmPassword) {
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      setSubmitError("Please complete all password fields.");
       return;
     }
 
     if (newPassword.length < 8) {
+      setSubmitError("Your new password must be at least 8 characters.");
+      return;
+    }
+
+    if (newPassword !== confirmPassword) {
+      setConfirmPasswordError("Passwords do not match.");
+      setSubmitError("Please confirm that your passwords match.");
+      return;
+    }
+
+    if (currentPassword === newPassword) {
+      setSubmitError(
+        "Your new password must be different from your current password.",
+      );
       return;
     }
 
     try {
       setLoading(true);
 
-      await onSubmit?.({
+      await onSubmit({
         currentPassword,
         newPassword,
       });
@@ -80,15 +99,31 @@ const ChangePasswordSheet = forwardRef(({ onSubmit }, ref) => {
       Keyboard.dismiss();
       sheetRef.current?.close();
     } catch (error) {
-      // Errors are handled by the password form.
+      setSubmitError(
+        error?.message || "Unable to change your password.",
+      );
     } finally {
       setLoading(false);
     }
   };
 
   const handleCancel = () => {
+    if (loading) return;
+
     Keyboard.dismiss();
     sheetRef.current?.close();
+  };
+
+  const handlePasswordChange = (setter, value) => {
+    setter(value);
+    setSubmitError("");
+
+    if (confirmPassword) {
+      validateConfirmPassword(
+        value,
+        setter === setNewPassword ? value : newPassword,
+      );
+    }
   };
 
   return (
@@ -96,7 +131,7 @@ const ChangePasswordSheet = forwardRef(({ onSubmit }, ref) => {
       ref={sheetRef}
       index={-1}
       snapPoints={snapPoints}
-      enablePanDownToClose
+      enablePanDownToClose={!loading}
       onChange={(index) => {
         if (index === -1) {
           Keyboard.dismiss();
@@ -107,7 +142,7 @@ const ChangePasswordSheet = forwardRef(({ onSubmit }, ref) => {
           {...props}
           appearsOnIndex={0}
           disappearsOnIndex={-1}
-          pressBehavior="close"
+          pressBehavior={loading ? "none" : "close"}
         />
       )}
       handleStyle={sheets.container}
@@ -124,7 +159,9 @@ const ChangePasswordSheet = forwardRef(({ onSubmit }, ref) => {
           as={BottomSheetTextInput}
           label="Current Password"
           value={currentPassword}
-          onChangeText={setCurrentPassword}
+          onChangeText={(value) =>
+            handlePasswordChange(setCurrentPassword, value)
+          }
           placeholder="Enter your current password"
           secureTextEntry
         />
@@ -135,11 +172,10 @@ const ChangePasswordSheet = forwardRef(({ onSubmit }, ref) => {
           value={newPassword}
           onChangeText={(value) => {
             setNewPassword(value);
+            setSubmitError("");
 
             if (confirmPassword) {
-              setConfirmPasswordError(
-                value !== confirmPassword ? "Passwords do not match." : "",
-              );
+              validateConfirmPassword(confirmPassword, value);
             }
           }}
           placeholder="Enter your new password"
@@ -152,12 +188,19 @@ const ChangePasswordSheet = forwardRef(({ onSubmit }, ref) => {
           value={confirmPassword}
           onChangeText={(value) => {
             setConfirmPassword(value);
+            setSubmitError("");
             validateConfirmPassword(value);
           }}
           placeholder="Confirm your new password"
           secureTextEntry
           error={confirmPasswordError}
         />
+
+        {submitError ? (
+          <AppText variant="bodySmall" style={{ color: "#D32F2F" }}>
+            {submitError}
+          </AppText>
+        ) : null}
 
         <View style={layout.buttonContainer}>
           <AppButton
@@ -175,7 +218,10 @@ const ChangePasswordSheet = forwardRef(({ onSubmit }, ref) => {
             fullWidth={false}
             onPress={handleSubmit}
             disabled={
-              loading || !currentPassword || !newPassword || !confirmPassword
+              loading ||
+              !currentPassword ||
+              !newPassword ||
+              !confirmPassword
             }
           />
         </View>

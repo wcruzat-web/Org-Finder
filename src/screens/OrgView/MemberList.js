@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { View, ActivityIndicator } from "react-native";
 import {
   TabScroll,
@@ -9,6 +9,7 @@ import {
 import { MemberCard } from "../../components/cards";
 import { layout } from "../../styles/style";
 import supabase from "../../../library/supabase";
+
 const FILTERS = [
   { key: "members", label: "Members" },
   { key: "applicants", label: "Applicants" },
@@ -38,74 +39,125 @@ export default function MemberList({ organization }) {
   const [members, setMembers] = useState([]);
   const [applicants, setApplicants] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState("");
+
+  const isFetchingRef = useRef(false);
+
+  const fetchOrganizationPeople = useCallback(
+    async (showLoading = false) => {
+      if (!organization?.id || isFetchingRef.current) return;
+
+      isFetchingRef.current = true;
+
+      if (showLoading) setLoading(true);
+
+      try {
+        const [membersResult, applicationsResult] = await Promise.all([
+          supabase
+            .from("organization_members")
+            .select(
+              `
+              id,
+              student:accounts!organization_members_student_id_fkey (
+                id,
+                full_name,
+                course,
+                profile_image_url
+              )
+            `,
+            )
+            .eq("organization_id", organization.id)
+            .is("left_at", null),
+
+          supabase
+            .from("applications")
+            .select("id, student_id, message, submitted_at")
+            .eq("organization_id", organization.id)
+            .eq("status", "pending")
+            .order("submitted_at", { ascending: false }),
+        ]);
+
+        if (membersResult.error) throw membersResult.error;
+        if (applicationsResult.error) throw applicationsResult.error;
+
+        const applicationRows = applicationsResult.data ?? [];
+
+        console.log("Pending applications found:", applicationRows.length);
+
+        const studentIds = [
+          ...new Set(applicationRows.map((item) => item.student_id)),
+        ];
+
+        let accountsById = {};
+
+        if (studentIds.length > 0) {
+          const { data: accounts, error: accountsError } = await supabase
+            .from("accounts")
+            .select("id, full_name, course, profile_image_url")
+            .in("id", studentIds);
+
+          if (accountsError) {
+            throw accountsError;
+          }
+
+          accountsById = Object.fromEntries(
+            (accounts ?? []).map((account) => [String(account.id), account]),
+          );
+        }
+
+        const mappedApplicants = applicationRows
+          .map((application) => ({
+            ...application,
+            student: accountsById[String(application.student_id)],
+          }))
+          .filter((application) => application.student);
+
+        console.log(
+          "Applicant profiles loaded:",
+          Object.keys(accountsById).length,
+        );
+
+        setMembers((membersResult.data ?? []).filter((item) => item.student));
+        setApplicants(mappedApplicants);
+        setFetchError("");
+      } catch (error) {
+        console.error("Error fetching organization people:", error);
+        setFetchError(error.message || "Unable to fetch organization people.");
+      } finally {
+        isFetchingRef.current = false;
+
+        if (showLoading) {
+          setLoading(false);
+        }
+      }
+    },
+    [organization?.id],
+  );
 
   useEffect(() => {
-    if (!organization?.id) {
-      setMembers([]);
-      setApplicants([]);
-      setLoading(false);
-      return;
-    }
+    if (!organization?.id) return;
 
-    fetchOrganizationPeople();
-  }, [organization?.id]);
+    let isMounted = true;
 
-  const fetchOrganizationPeople = async () => {
-    setLoading(true);
+    const initialFetch = async () => {
+      if (isMounted) {
+        await fetchOrganizationPeople(true);
+      }
+    };
 
-    try {
-      const [membersResult, applicantsResult] = await Promise.all([
-        supabase
-          .from("organization_members")
-          .select(
-            `
-            id,
-            student:accounts!organization_members_student_id_fkey (
-              id,
-              full_name,
-              course
-            )
-          `,
-          )
-          .eq("organization_id", organization.id)
-          .is("left_at", null),
+    initialFetch();
 
-        supabase
-          .from("applications")
-          .select(
-            `
-            id,
-            message,
-            submitted_at,
-            student:accounts!applications_student_id_fkey (
-              id,
-              full_name,
-              course
-            )
-          `,
-          )
-          .eq("organization_id", organization.id)
-          .eq("status", "pending")
-          .order("submitted_at", { ascending: false }),
-      ]);
+    const pollingInterval = setInterval(() => {
+      if (isMounted) {
+        fetchOrganizationPeople(false);
+      }
+    }, 30000);
 
-      if (membersResult.error) throw membersResult.error;
-      if (applicantsResult.error) throw applicantsResult.error;
-
-      setMembers((membersResult.data ?? []).filter((item) => item.student));
-
-      setApplicants(
-        (applicantsResult.data ?? []).filter((item) => item.student),
-      );
-    } catch (error) {
-      console.error(
-        "error fetching organization members and applicants:",
-        error,
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
+    return () => {
+      isMounted = false;
+      clearInterval(pollingInterval);
+    };
+  }, [fetchOrganizationPeople, organization?.id]);
 
   const filteredMembers = members.filter((item) =>
     item.student.full_name?.toLowerCase().includes(searchQuery.toLowerCase()),
@@ -152,11 +204,9 @@ export default function MemberList({ organization }) {
         current.filter((item) => item.id !== applicationId),
       );
 
-      if (status === "accepted") {
-        await fetchOrganizationPeople();
-      }
+      await fetchOrganizationPeople(false);
     } catch (error) {
-      console.error(`error ${status}ing application:`, error);
+      console.error(`Error ${status}ing application:`, error);
     }
   };
 
@@ -176,6 +226,10 @@ export default function MemberList({ organization }) {
       <View style={layout.content}>
         {loading ? (
           <ActivityIndicator />
+        ) : fetchError ? (
+          <AppText variant="caption" tone="disabled">
+            {fetchError}
+          </AppText>
         ) : filter === "members" ? (
           filteredMembers.length > 0 ? (
             filteredMembers.map((item) => (
@@ -183,6 +237,7 @@ export default function MemberList({ organization }) {
                 key={item.id}
                 name={item.student.full_name}
                 course={item.student.course}
+                image={item.student.profile_image_url}
               />
             ))
           ) : (
@@ -197,6 +252,7 @@ export default function MemberList({ organization }) {
               variant="applicant"
               name={item.student.full_name}
               course={item.student.course}
+              image={item.student.profile_image_url}
               appliedAt={formatAppliedAt(item.submitted_at)}
               response={item.message}
               onConfirm={() => handleApplicationUpdate(item.id, "accepted")}
