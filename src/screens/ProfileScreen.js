@@ -4,7 +4,6 @@ import * as ImagePicker from "expo-image-picker";
 import * as FileSystem from "expo-file-system/legacy";
 import { useNavigation } from "@react-navigation/native";
 import supabase from "../../library/supabase";
-import { changePassword } from "../../library/services/authService";
 import {
   AppText,
   AppButton,
@@ -19,15 +18,14 @@ import { logoutUser } from "../../library/services/authService";
 import { SwitchCard, ActionCard } from "../components/cards";
 import { ImageIcon } from "lucide-react-native";
 import PlusIcon from "../../assets/icons/PlusIcon";
-import ChangePasswordSheet from "../components/cards/ChangePasswordSheet";
 
 const BACKEND_URL = "https://org-finder-backend.onrender.com";
 
 // polling interval: one second
 const POLLING_INTERVAL = 1000;
 
-export default function ProfileScreen() {
-  const changePasswordRef = useRef(null);
+// changePasswordRef comes from MainTabs, which owns the change password sheet
+export default function ProfileScreen({ changePasswordRef }) {
   const [profile, setProfile] = useState({
     full_name: "",
     course: "",
@@ -39,16 +37,12 @@ export default function ProfileScreen() {
   const [loadingOrganizations, setLoadingOrganizations] = useState(true);
 
   const previewImageRef = useRef(null);
-  const previewBannerRef = useRef(null);
 
   // prevents multiple polling requests from running simultaneously
   const pollingRef = useRef(false);
 
   const [selectedImage, setSelectedImage] = useState(null);
   const [previewImage, setPreviewImage] = useState(null);
-
-  const [selectedBanner, setSelectedBanner] = useState(null);
-  const [previewBanner, setPreviewBanner] = useState(null);
 
   const [modal, setModal] = useState({
     visible: false,
@@ -72,12 +66,6 @@ export default function ProfileScreen() {
       cancelText: options.cancelText || "Cancel",
       onConfirm: options.onConfirm || null,
     });
-  };
-
-  const handleChangePassword = async (credentials) => {
-    await changePassword(credentials);
-
-    showModal("Success", "Your password has been changed successfully.");
   };
 
   const closeModal = () => {
@@ -246,36 +234,6 @@ export default function ProfileScreen() {
     }
   };
 
-  // background image picker
-  const pickBanner = async () => {
-    try {
-      const permission =
-        await ImagePicker.requestMediaLibraryPermissionsAsync();
-
-      if (!permission.granted) {
-        showModal(
-          "Permission Required",
-          "Please allow gallery access to select an image.",
-        );
-        return;
-      }
-
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ["images"],
-        allowsEditing: true,
-        aspect: [16, 9],
-        quality: 0.8,
-      });
-
-      if (!result.canceled) {
-        previewBannerRef.current = result.assets[0];
-        setPreviewBanner(result.assets[0]);
-      }
-    } catch (error) {
-      showModal("Error", "Unable to select background image.");
-    }
-  };
-
   // open the profile picture editor
   const editProfile = () => {
     previewImageRef.current = selectedImage;
@@ -312,25 +270,6 @@ export default function ProfileScreen() {
             error.message || "Unable to update your profile picture.",
           );
         }
-      },
-    });
-  };
-
-  // open the background editor
-  const editBackground = () => {
-    previewBannerRef.current = selectedBanner;
-    setPreviewBanner(selectedBanner);
-
-    setModal({
-      visible: true,
-      title: "Change Background",
-      message: "",
-      children: null,
-      type: "confirmCancel",
-      confirmText: "Confirm",
-      cancelText: "Cancel",
-      onConfirm: () => {
-        setSelectedBanner(previewBannerRef.current);
       },
     });
   };
@@ -493,9 +432,7 @@ export default function ProfileScreen() {
         {/* banner */}
         <View style={layout.banner}>
           <Image
-            source={
-              selectedBanner ? { uri: selectedBanner.uri } : DefaultBanner
-            }
+            source={DefaultBanner}
             style={{ width: "100%", height: "100%" }}
             resizeMode="cover"
           />
@@ -529,8 +466,6 @@ export default function ProfileScreen() {
               <AppText variant="bodySmall">Edit Info</AppText>
 
               <ActionCard title="Edit Profile Picture" onPress={editProfile} />
-
-              <ActionCard title="Edit Background" onPress={editBackground} />
 
               <ActionCard
                 title="Change Password"
@@ -629,46 +564,10 @@ export default function ProfileScreen() {
               Your profile picture will be uploaded and saved when you confirm.
             </AppText>
           </View>
-        ) : modal.title === "Change Background" ? (
-          <View
-            style={{
-              alignItems: "center",
-              gap: 16,
-              width: "100%",
-            }}
-          >
-            <Image
-              source={
-                previewBanner ? { uri: previewBanner.uri } : DefaultBanner
-              }
-              style={{
-                width: "100%",
-                height: 160,
-                borderRadius: 12,
-              }}
-              resizeMode="cover"
-            />
-
-            <ActionCard
-              title={previewBanner ? "Change Image" : "Upload Image"}
-              icon={<PlusIcon />}
-              variant="filled"
-              showChevron={false}
-              onPress={pickBanner}
-            />
-
-            <AppText variant="caption">
-              Image preview only. Nothing will be uploaded or saved.
-            </AppText>
-          </View>
         ) : (
           modal.children
         )}
       </AppModal>
-      <ChangePasswordSheet
-        ref={changePasswordRef}
-        onSubmit={handleChangePassword}
-      />
     </>
   );
 }

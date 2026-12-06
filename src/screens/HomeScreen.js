@@ -1,12 +1,11 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { TouchableOpacity, View, useWindowDimensions } from "react-native";
 import { useNavigation, useFocusEffect } from "@react-navigation/native";
-import { AppInput, AppText, CardStack } from "../components/ui";
-import { OrgCard, CardSkeleton } from "../components/cards";
+import { AppText, CardStack } from "../components/ui";
+import { OrgCard, CardSkeleton, CardSkeletonList } from "../components/cards";
 import { layout } from "../styles/style";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import ParallaxHeaderScrollView from "../components/ParallaxHeaderScrollView";
-import theme from "../styles/theme-dark";
 import HEADER_LAYERS from "../../assets/header/HeaderLayers.js";
 
 import supabase from "../../library/supabase.js";
@@ -44,6 +43,7 @@ export default function HomeScreen() {
 
   // para sa ai huhu
   const [loading, setLoading] = React.useState(true);
+  const [browseLoading, setBrowseLoading] = React.useState(true);
   const [recommendations, setRecommendations] = useState([]);
   const [recommendationError, setRecommendationError] = useState(null);
 
@@ -221,6 +221,10 @@ export default function HomeScreen() {
         console.error("Error fetching browsed organizations:", error.message);
         setBrowseOrganizations([]);
       }
+    } finally {
+      if (requestId === browseRequestRef.current) {
+        setBrowseLoading(false);
+      }
     }
   };
 
@@ -231,6 +235,7 @@ export default function HomeScreen() {
       if (recommendations.length === 0) {
         setLoading(true);
       }
+      if (browseOrganizations.length === 0) setBrowseLoading(true);
 
       fetchRecommendations();
       fetchBrowsedOrganizations();
@@ -240,7 +245,7 @@ export default function HomeScreen() {
         recommendationRequestRef.current += 1;
         browseRequestRef.current += 1;
       };
-    }, [recommendations.length]),
+    }, [recommendations.length, browseOrganizations.length]),
   );
 
   return (
@@ -295,17 +300,21 @@ export default function HomeScreen() {
           </TouchableOpacity>
         </View>
 
-        {browseOrganizations.map((org) => (
-          <OrgCard
-            key={org.id}
-            name={org.name}
-            profile={org.profile_image_url}
-            tags={[org.category, org.subcategory].filter(Boolean)}
-            description={org.description}
-            memberCount={org.memberCount}
-            onPress={() => navigation.navigate("OrgDetail", { org })}
-          />
-        ))}
+        {browseLoading ? (
+          <CardSkeletonList count={4} />
+        ) : (
+          browseOrganizations.map((org) => (
+            <OrgCard
+              key={org.id}
+              name={org.name}
+              profile={org.profile_image_url}
+              tags={[org.category, org.subcategory].filter(Boolean)}
+              description={org.description}
+              memberCount={org.memberCount}
+              onPress={() => navigation.navigate("OrgDetail", { org })}
+            />
+          ))
+        )}
       </View>
     </ParallaxHeaderScrollView>
   );

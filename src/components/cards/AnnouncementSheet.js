@@ -18,14 +18,17 @@ const AnnouncementSheet = forwardRef(({ onSubmit }, ref) => {
   const sheetRef = useRef(null);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
-  const snapPoints = useMemo(() => [], []);
+
+  // dismiss the keyboard first, then force the sheet closed so the
+  // "restore" keyboard behavior can't reopen it
+  const closeSheet = () => {
+    Keyboard.dismiss();
+    setTimeout(() => sheetRef.current?.forceClose(), 100);
+  };
 
   useImperativeHandle(ref, () => ({
     open: () => sheetRef.current?.snapToIndex(0),
-    close: () => {
-      Keyboard.dismiss();
-      sheetRef.current?.close();
-    },
+    close: closeSheet,
   }));
 
   const canPost = title.trim() && body.trim();
@@ -41,19 +44,17 @@ const AnnouncementSheet = forwardRef(({ onSubmit }, ref) => {
 
     setTitle("");
     setBody("");
-    sheetRef.current?.close();
+    closeSheet();
   };
 
   const handleCancel = () => {
-    Keyboard.dismiss();
-    sheetRef.current?.close();
+    closeSheet();
   };
 
   return (
     <BottomSheet
       ref={sheetRef}
       index={-1}
-      snapPoints={snapPoints}
       enablePanDownToClose
       onChange={(i) => i === -1 && Keyboard.dismiss()}
       backdropComponent={(p) => (

@@ -1,7 +1,11 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import { View, ActivityIndicator } from "react-native";
+import { View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
-import { OrgCard, ApplicationCard } from "../components/cards";
+import {
+  OrgCard,
+  ApplicationCard,
+  CardSkeletonList,
+} from "../components/cards";
 import {
   TabScroll,
   AppInput,
@@ -313,7 +317,7 @@ export default function OrgList() {
 
         <View style={layout.content}>
           {loading ? (
-            <ActivityIndicator />
+            <CardSkeletonList count={4} />
           ) : errorMessage && !organizations.length && !applications.length ? (
             <AppText variant="caption" tone="disabled">
               {errorMessage}

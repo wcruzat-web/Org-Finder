@@ -21,14 +21,16 @@ const ApplicationSheet = forwardRef(({ onSubmit }, ref) => {
   const sheetRef = useRef(null);
   const [message, setMessage] = useState("");
 
-  const snapPoints = useMemo(() => [], []);
+  // dismiss the keyboard first, then force the sheet closed so the
+  // "restore" keyboard behavior can't reopen it
+  const closeSheet = () => {
+    Keyboard.dismiss();
+    setTimeout(() => sheetRef.current?.forceClose(), 100);
+  };
 
   useImperativeHandle(ref, () => ({
     open: () => sheetRef.current?.snapToIndex(0),
-    close: () => {
-      Keyboard.dismiss();
-      sheetRef.current?.close();
-    },
+    close: closeSheet,
   }));
 
   const handleSubmit = async () => {
@@ -38,22 +40,20 @@ const ApplicationSheet = forwardRef(({ onSubmit }, ref) => {
       await onSubmit?.(message.trim());
 
       setMessage("");
-      sheetRef.current?.close();
+      closeSheet();
     } catch (error) {
       console.error("application submission failed:", error);
     }
   };
 
   const handleCancel = () => {
-    Keyboard.dismiss();
-    sheetRef.current?.close();
+    closeSheet();
   };
 
   return (
     <BottomSheet
       ref={sheetRef}
       index={-1}
-      snapPoints={snapPoints}
       enablePanDownToClose
       onChange={(index) => {
         if (index === -1) {

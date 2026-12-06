@@ -681,6 +681,29 @@ export const skeleton = StyleSheet.create({
   },
 });
 
+export const skeletonList = StyleSheet.create({
+  // Darker than the card, which is `elevated`.
+  block: { backgroundColor: colors.supportSoft },
+  avatar: { width: 44, height: 44, borderRadius: spacing.md },
+  titleRow: { height: text.body.lineHeight, justifyContent: "center" },
+  title: { width: 130, height: 14, borderRadius: 7 },
+  tagsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    height: text.tag.lineHeight,
+    marginTop: spacing.xs,
+  },
+  tag: { width: 38, height: 8, borderRadius: 4 },
+  pill: { width: 47, height: 20, borderRadius: 999 },
+  descRow: { height: text.caption.lineHeight, justifyContent: "center" },
+  descBar: { height: 8, borderRadius: 4 },
+  descBarShort: { width: "89%" },
+  statIcon: { width: 16, height: 16, borderRadius: 8 },
+  statBar: { width: 61, height: 8, borderRadius: 4 },
+  moreBar: { width: 48, height: 8, borderRadius: 4 },
+});
+
 // CardStack
 export const cardStackMotion = {
   // Fitted to the Figma stack: the cards behind are smaller, pushed to the

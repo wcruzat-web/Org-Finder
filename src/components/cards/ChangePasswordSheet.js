@@ -1,4 +1,3 @@
-
 import {
   forwardRef,
   useMemo,
@@ -28,14 +27,16 @@ const ChangePasswordSheet = forwardRef(({ onSubmit }, ref) => {
   const [submitError, setSubmitError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const snapPoints = useMemo(() => ["60%"], []);
+  // dismiss the keyboard first, then force the sheet closed so the
+  // "restore" keyboard behavior can't reopen it
+  const closeSheet = () => {
+    Keyboard.dismiss();
+    setTimeout(() => sheetRef.current?.forceClose(), 100);
+  };
 
   useImperativeHandle(ref, () => ({
     open: () => sheetRef.current?.snapToIndex(0),
-    close: () => {
-      Keyboard.dismiss();
-      sheetRef.current?.close();
-    },
+    close: closeSheet,
   }));
 
   const resetFields = () => {
@@ -96,12 +97,9 @@ const ChangePasswordSheet = forwardRef(({ onSubmit }, ref) => {
       });
 
       resetFields();
-      Keyboard.dismiss();
-      sheetRef.current?.close();
+      closeSheet();
     } catch (error) {
-      setSubmitError(
-        error?.message || "Unable to change your password.",
-      );
+      setSubmitError(error?.message || "Unable to change your password.");
     } finally {
       setLoading(false);
     }
@@ -110,8 +108,7 @@ const ChangePasswordSheet = forwardRef(({ onSubmit }, ref) => {
   const handleCancel = () => {
     if (loading) return;
 
-    Keyboard.dismiss();
-    sheetRef.current?.close();
+    closeSheet();
   };
 
   const handlePasswordChange = (setter, value) => {
@@ -130,7 +127,6 @@ const ChangePasswordSheet = forwardRef(({ onSubmit }, ref) => {
     <BottomSheet
       ref={sheetRef}
       index={-1}
-      snapPoints={snapPoints}
       enablePanDownToClose={!loading}
       onChange={(index) => {
         if (index === -1) {
@@ -218,10 +214,7 @@ const ChangePasswordSheet = forwardRef(({ onSubmit }, ref) => {
             fullWidth={false}
             onPress={handleSubmit}
             disabled={
-              loading ||
-              !currentPassword ||
-              !newPassword ||
-              !confirmPassword
+              loading || !currentPassword || !newPassword || !confirmPassword
             }
           />
         </View>

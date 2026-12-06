@@ -46,20 +46,12 @@ export default function MainTabs() {
   const navigation = useNavigation();
   const changePasswordRef = useRef(null);
   const [successModalVisible, setSuccessModalVisible] = useState(false);
-  const [successMessage, setSuccessMessage] = useState("");
 
-  const handleChangePassword = async ({ currentPassword, newPassword }) => {
-    try {
-      const result = await changePassword(currentPassword, newPassword);
+  // change the password, then show the success modal
+  const handleChangePassword = async (credentials) => {
+    await changePassword(credentials);
 
-      setSuccessMessage(
-        result.message || "Your password has been changed successfully.",
-      );
-      setSuccessModalVisible(true);
-      return result;
-    } catch (error) {
-      throw error;
-    }
+    setSuccessModalVisible(true);
   };
 
   return (
@@ -111,7 +103,7 @@ export default function MainTabs() {
       <AppModal
         visible={successModalVisible}
         title="Success"
-        message={successMessage}
+        message="Your password has been changed successfully."
         type="alert"
         confirmText="OK"
         onConfirm={() => setSuccessModalVisible(false)}

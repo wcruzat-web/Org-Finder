@@ -1,7 +1,7 @@
 import { useState, useCallback, useRef } from "react";
 import { View } from "react-native";
 import { useNavigation, useFocusEffect } from "@react-navigation/native";
-import { OrgCard } from "../components/cards";
+import { OrgCard, CardSkeletonList } from "../components/cards";
 import { TabScroll, AppInput } from "../components/ui";
 
 import { layout } from "../styles/style.js";
@@ -167,23 +167,22 @@ export default function MyOrgsList() {
       </View>
 
       <View style={layout.content}>
-        {loading
-          ? null
-          : errorMessage
-            ? null
-            : filteredOrganizations.length === 0
-              ? null
-              : filteredOrganizations.map((org) => (
-                  <OrgCard
-                    key={org.id}
-                    name={org.name}
-                    profile={org.profile_image_url}
-                    tags={[org.category, org.subcategory].filter(Boolean)}
-                    description={org.description}
-                    memberCount={org.memberCount}
-                    onPress={() => navigation.navigate("OrgDetail", { org })}
-                  />
-                ))}
+        {loading ? (
+          <CardSkeletonList count={4} />
+        ) : errorMessage ? null : filteredOrganizations.length ===
+          0 ? null : (
+          filteredOrganizations.map((org) => (
+            <OrgCard
+              key={org.id}
+              name={org.name}
+              profile={org.profile_image_url}
+              tags={[org.category, org.subcategory].filter(Boolean)}
+              description={org.description}
+              memberCount={org.memberCount}
+              onPress={() => navigation.navigate("OrgDetail", { org })}
+            />
+          ))
+        )}
       </View>
     </TabScroll>
   );
