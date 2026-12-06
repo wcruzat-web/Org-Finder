@@ -109,7 +109,7 @@ export default function OrgList() {
 
     const { data: organizationData, error: organizationError } = await supabase
       .from("organizations")
-      .select("id, name, category")
+      .select("id, name, category, profile_image_url")
       .in("id", organizationIds);
 
     if (organizationError) throw organizationError;
@@ -123,6 +123,7 @@ export default function OrgList() {
         ...app,
         organization_name: organization?.name ?? "Unknown Organization",
         category: organization?.category,
+        profile_image_url: organization?.profile_image_url,
       };
     });
   }, []);
@@ -341,6 +342,7 @@ export default function OrgList() {
                 <ApplicationCard
                   key={application.id}
                   name={application.organization_name}
+                  profile={application.profile_image_url}
                   tags={[application.category].filter(Boolean)}
                   status={application.status}
                   date={new Date(application.submitted_at).toLocaleDateString()}

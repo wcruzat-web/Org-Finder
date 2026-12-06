@@ -83,41 +83,80 @@ export default function ViewMembers() {
     return data.id;
   };
 
-  // fetch active organization members
+  // Fetch active organization members and their account profiles
   const fetchMembers = async () => {
     try {
+      setLoading(true);
       setErrorMessage("");
 
       const currentStudentId = await fetchStudentId();
 
-      const { data, error } = await supabase
+      // Fetch active organization memberships
+      const { data: membershipData, error: membershipError } = await supabase
         .from("organization_members")
-        .select(`
-          id,
-          student_id,
-          role,
-          joined_at,
-          left_at,
-          accounts (
-            id,
-            full_name,
-            course
-          )
-        `)
+        .select(
+          `
+        id,
+        student_id,
+        role,
+        joined_at
+      `,
+        )
         .eq("organization_id", organizationId)
         .is("left_at", null);
 
-      if (error) throw error;
+      if (membershipError) throw membershipError;
 
-      const formattedMembers = data.map((member) => ({
-        id: member.id,
-        studentId: member.student_id,
-        name: member.accounts?.full_name ?? "Unknown Student",
-        course: member.accounts?.course ?? "Course not available",
-        role: member.role,
-        isOfficer: member.role?.toLowerCase() !== "member",
-        isSelf: member.student_id === currentStudentId,
-      }));
+      if (!membershipData || membershipData.length === 0) {
+        setMembers([]);
+        return;
+      }
+
+      // Get account IDs of organization members
+      const studentIds = [
+        ...new Set(membershipData.map((member) => member.student_id)),
+      ];
+
+      // Fetch actual student profiles
+      const { data: accountsData, error: accountsError } = await supabase
+        .from("accounts")
+        .select(
+          `
+        id,
+        full_name,
+        course,
+        profile_image_url
+      `,
+        )
+        .in("id", studentIds);
+
+      if (accountsError) throw accountsError;
+
+      // Map profiles by account ID
+      const accountsById = new Map(
+        (accountsData || []).map((account) => [String(account.id), account]),
+      );
+
+      // Combine membership records with account profiles
+      const formattedMembers = membershipData
+        .map((member) => {
+          const profile = accountsById.get(String(member.student_id));
+
+          // Skip members whose profile cannot be fetched
+          if (!profile) return null;
+
+          return {
+            id: member.id,
+            studentId: member.student_id,
+            name: profile.full_name || "Unknown Student",
+            course: profile.course || "Course not available",
+            profileImageUrl: profile.profile_image_url,
+            role: member.role,
+            isOfficer: member.role?.toLowerCase() === "officer",
+            isSelf: String(member.student_id) === String(currentStudentId),
+          };
+        })
+        .filter(Boolean);
 
       setMembers(formattedMembers);
     } catch (error) {
@@ -156,12 +195,12 @@ export default function ViewMembers() {
 
             if (!data || data.length === 0) {
               throw new Error(
-                "Membership was not updated. Check your permissions or membership record."
+                "Membership was not updated. Check your permissions or membership record.",
               );
             }
 
             setMembers((prev) =>
-              prev.filter((member) => member.id !== memberId)
+              prev.filter((member) => member.id !== memberId),
             );
 
             showModal("Success", "You have left the organization.");
@@ -170,7 +209,7 @@ export default function ViewMembers() {
             showModal("Error", error.message);
           }
         },
-      }
+      },
     );
   };
 
@@ -220,6 +259,7 @@ export default function ViewMembers() {
                 key={member.id}
                 name={member.name}
                 course={member.course}
+                image={member.profileImageUrl}
                 isOfficer={member.isOfficer}
                 isSelf={member.isSelf}
                 onLeave={() => leaveOrganization(member.id)}
